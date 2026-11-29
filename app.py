@@ -463,7 +463,7 @@ def login_screen():
         """, unsafe_allow_html=True)
 
         card_start()
-                st.divider()
+        st.divider()
 
         st.link_button(
             "Continue with Google",
