@@ -2193,6 +2193,79 @@ def render_teams():
         "members",
         data.get("users", []),
     )
+        # --------------------------------------------------------
+    # Invite new team members
+    # --------------------------------------------------------
+    st.subheader("Invite team members")
+
+    with st.form("team_invitation_form"):
+        invite_email = st.text_input(
+            "Work email address",
+            placeholder="colleague@company.com",
+        )
+
+        invite_role = st.selectbox(
+            "Role",
+            ["member", "viewer"],
+            format_func=lambda role: (
+                "Member" if role == "member" else "Viewer"
+            ),
+        )
+
+        invite_submitted = st.form_submit_button(
+            "Create invitation",
+            type="primary",
+            use_container_width=True,
+        )
+
+    if invite_submitted:
+        if not invite_email.strip():
+            st.warning("Enter an email address.")
+        else:
+            invite_status, invite_data = api_post(
+                "/api/v1/team/invitations",
+                {
+                    "email": invite_email.strip().lower(),
+                    "role": invite_role,
+                },
+            )
+
+            if invite_status in (200, 201):
+                st.success("Invitation created successfully.")
+
+                invitation_token = invite_data.get(
+                    "invitation_token"
+                )
+
+                if invitation_token:
+                    st.code(
+                        invitation_token,
+                        language="text",
+                    )
+                    st.caption(
+                        "Copy and securely share this invitation "
+                        "token with the invited person."
+                    )
+
+                st.caption(
+                    f"Expires: {invite_data.get('expires_at', 'Not provided')}"
+                )
+
+                if invite_data.get("email_delivery") == "not_configured":
+                    st.info(
+                        "Automatic email delivery is not configured. "
+                        "The invitation token must be shared manually."
+                    )
+
+            else:
+                st.error(
+                    invite_data.get(
+                        "detail",
+                        "Invitation could not be created.",
+                    )
+                )
+
+    st.divider()
 
     if not members:
 
