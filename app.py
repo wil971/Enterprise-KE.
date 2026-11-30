@@ -650,17 +650,31 @@ def registration_screen():
 
 
 def authentication_router():
-
-    if authenticated():
-        return True
-
-    if st.session_state.auth_mode == "register":
-        registration_screen()
-
+  # Catch the JWT token returned by Render after Google login
+  oauth_token = st.query_params.get("token")
+  if oauth_token and not authenticated():
+    st.session_state.token = oauth_token
+    status, user_data = api_get("/api/v1/auth/me", authenticated=True)
+    if status == 200 and user_data.get("id"):
+      st.session_state.user = user_data
+      st.session_state.page = "Home"
+      st.query_params.clear()
+      st.rerun()
     else:
-        login_screen()
+      st.session_state.token = None
+      st.query_params.clear()
+      st.error("Google sign-in session could not be verified.")
 
-    return False
+  if authenticated():
+    return True
+
+  if st.session_state.auth_mode == "register":
+    registration_screen()
+  else:
+    login_screen()
+
+  return False
+    
 
 
 # ------------------------------------------------------------
