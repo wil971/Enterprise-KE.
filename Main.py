@@ -683,8 +683,7 @@ async def google_login_start():
     )
 
     set_oauth_state_cookie(response, state)
-       
-     return response
+    return response
     # ============================================================
 # GOOGLE OAUTH — CALLBACK
 # ============================================================
