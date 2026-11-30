@@ -694,103 +694,154 @@ async def google_login_callback(
     code: str = "",
     state: str = "",
     error: str = "",
+    db: AsyncSession = Depends(get_db),
 ):
-
-    if error:
-        raise HTTPException(
-            status_code=400,
-            detail="Google sign-in was cancelled or denied.",
-        )
-
-    if not code or not state:
-        raise HTTPException(
-            status_code=400,
-            detail="Missing authorization code or state.",
-        )
-
-    cookie_state = request.cookies.get(GOOGLE_STATE_COOKIE)
-
-    if not cookie_state or not secrets.compare_digest(
-        state, cookie_state
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid OAuth state.",
-        )
-
-    # EXCHANGE AUTHORIZATION CODE
-    async with httpx.AsyncClient(timeout=30.0) as client:
-
-        token_response = await client.post(
-            GOOGLE_TOKEN_URL,
-            data={
-                "code": code,
-                "client_id": GOOGLE_CLIENT_ID,
-                "client_secret": GOOGLE_CLIENT_SECRET,
-                "redirect_uri": GOOGLE_CALLBACK_URL,
-                "grant_type": "authorization_code",
-            },
-        )
-
-        if token_response.status_code != 200:
-            raise HTTPException(
-                status_code=400,
-                detail="Google token exchange failed.",
-            )
-
-        token_data = token_response.json()
-        access_token = token_data.get("access_token")
-
-        if not access_token:
-            raise HTTPException(
-                status_code=400,
-                detail="Google access token missing.",
-            )
-
-        # GET VERIFIED GOOGLE PROFILE
-        profile_response = await client.get(
-            GOOGLE_USERINFO_URL,
-            headers={
-                "Authorization": f"Bearer {access_token}"
-            },
-        )
-
-        if profile_response.status_code != 200:
-            raise HTTPException(
-                status_code=400,
-                detail="Google profile retrieval failed.",
-            )
-
-        google_profile = profile_response.json()
-
-    google_id = google_profile.get("sub")
-    email = google_profile.get("email", "").strip().lower()
-    email_verified = google_profile.get("email_verified", False)
-    full_name = google_profile.get("name", "")
-
-    if not google_id or not email or not email_verified:
-        raise HTTPException(
-            status_code=400,
-            detail="Google identity verification failed.",
-        )
-
-    # Profile verified successfully.
-    # Next step: existing-user lookup, workspace handling,
-    # and JWT/session creation using your actual backend models.
-
-    response = RedirectResponse(
-        url=FRONTEND_URL,
-        status_code=302,
+  if error:
+    raise HTTPException(
+        status_code=400,
+        detail="Google sign-in was cancelled or denied.",
     )
 
-    response.delete_cookie(
-        key=GOOGLE_STATE_COOKIE,
-        path="/api/v1/auth/google",
+  if not code or not state:
+    raise HTTPException(
+        status_code=400,
+        detail="Missing authorization code or state.",
     )
 
-    return response
+  cookie_state = request.cookies.get(GOOGLE_STATE_COOKIE)
+  if not cookie_state or not secrets.compare_digest(state, cookie_state):
+    raise HTTPException(
+        status_code=400,
+        detail="Invalid OAuth state.",
+    )
 
-    return response
+  async with httpx.AsyncClient(timeout=30.0) as client:
+    token_response = await client.post(
+        GOOGLE_TOKEN_URL,
+        data={
+            "code": code,
+            "client_id": GOOGLE_CLIENT_ID,
+            "client_secret": GOOGLE_CLIENT_SECRET,
+            "redirect_uri": GOOGLE_CALLBACK_URL,
+            "grant_type": "authorization_code",
+        },
+    )
+
+    if token_response.status_code != 200:
+      raise HTTPException(
+          status_code=400,
+          detail="Google token exchange failed.",
+      )
+
+    access_token = token_response.json().get("access_token")
+    if not access_token:
+      raise HTTPException(
+          status_code=400,
+          detail="Google access token missing.",
+      )
+
+    profile_response = await client.get(
+        GOOGLE_USERINFO_URL,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+    if profile_response.status_code != 200:
+      raise HTTPException(
+          status_code=400,
+          detail="Google profile retrieval failed.",
+      )
+
+    google_profile = profile_response.json()
+
+  google_id = google_profile.get("sub")
+  email = google_profile.get("email", "").strip().lower()
+  email_verified = google_profile.get("email_verified", False)
+  full_name = (
+      google_profile.get("name") or email.split("@")
+  ).strip()
+
+  if not google_id or not email or not email_verified:
+    raise HTTPException(
+        status_code=400,
+        detail="Google identity verification failed.",
+    )
+
+  # 1. Check if user already exists
+  result = await db.execute(select(User).where(User.email == email))
+  user = result.scalar_one_or_none()
+
+  if not user:
+    domain = email.split("@")[-1]
+    personal_domains = {
+        "gmail.com",
+        "googlemail.com",
+        "outlook.com",
+        "hotmail.com",
+        "yahoo.com",
+    }
+    organization = None
+    role = "admin"
+
+    # 2. If work email, check if an organization for that domain already exists
+    if domain not in personal_domains:
+      colleague_res = await db.execute(
+          select(User).where(User.email.ilike(f"%@{domain}")).limit(1)
+      )
+      colleague = colleague_res.scalar_one_or_none()
+      if colleague:
+        org_res = await db.execute(
+            select(Organization).where(Organization.id == colleague.tenant_id)
+        )
+        organization = org_res.scalar_one_or_none()
+        role = "member"
+
+    # 3. Otherwise create a new organization workspace
+    if not organization:
+      org_name = (
+          f"{full_name}'s Workspace"
+          if domain in personal_domains
+          else domain.split(".").capitalize()
+      )
+      organization = Organization(name=org_name)
+      db.add(organization)
+      await db.flush()
+
+      db.add(
+          Subscription(
+              tenant_id=organization.id,
+              plan="free",
+              status="trial",
+              ends_at=utc_now() + timedelta(days=14),
+          )
+      )
+
+    user = User(
+        tenant_id=organization.id,
+        email=email,
+        password_hash=hash_password(secrets.token_urlsafe(32)),
+        full_name=full_name,
+        role=role,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+
+  if not user.is_active:
+    raise HTTPException(status_code=403, detail="Account inactive.")
+
+  # 4. Create JWT and redirect back to Streamlit with token
+  jwt_token = create_access_token(user.id, user.tenant_id, user.role)
+  frontend_base = FRONTEND_URL or "https://streamlit.app"
+  redirect_target = f"{frontend_base}?{urlencode({'token': jwt_token})}"
+
+  response = RedirectResponse(url=redirect_target, status_code=302)
+  response.delete_cookie(
+      key=GOOGLE_STATE_COOKIE,
+      path="/api/v1/auth/google",
+  )
+  return response
+    
+
 async def write_audit(
     db: AsyncSession,
     tenant_id: str,
