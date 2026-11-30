@@ -471,8 +471,8 @@ def login_screen():
             "CLIENT_ID", st.secrets.get("CLIENT_ID", "")
         ).strip()
         google_params = {
-            "client_id": google_client_id,
-            "redirect_uri": f"{API_BASE}/api/v1/auth/google/callback",
+            "CLIENT_ID": CLIENT_ID,
+            "REDIRECT_URL": f"{API_BASE}/api/v1/auth/google/callback",
             "response_type": "code",
             "scope": "openid email profile",
             "state": "streamlit_direct",
