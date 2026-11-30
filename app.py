@@ -480,8 +480,8 @@ def login_screen():
             "prompt": "select_account",
         }
         google_auth_url = (
-            "https://google.com?"
-            f"{urlencode(google_params)}"
+            "https://accounts.google.com/o/oauth2/v2/auth?"
+            + urlencode(google_params)
         )
 
         st.link_button(
@@ -489,6 +489,7 @@ def login_screen():
             google_auth_url,
             use_container_width=True,
         )
+        
         
 
         with st.form("eg_login"):
