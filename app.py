@@ -9,6 +9,8 @@ import json
 import requests
 import streamlit as st
 from datetime import datetime, timezone
+from urllib.parse import urlencode
+
 
 st.set_page_config(
     page_title="Enterprise GraphRAG",
@@ -465,11 +467,29 @@ def login_screen():
         card_start()
         st.divider()
 
+                CLIENT_ID= os.getenv(
+            "CLIENT_ID", st.secrets.get("CLIENT_ID", "")
+        ).strip()
+        google_params = {
+            "client_id": google_client_id,
+            "redirect_uri": f"{API_BASE}/api/v1/auth/google/callback",
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": "streamlit_direct",
+            "access_type": "online",
+            "prompt": "select_account",
+        }
+        google_auth_url = (
+            "https://google.com?"
+            f"{urlencode(google_params)}"
+        )
+
         st.link_button(
             "Continue with Google",
-            f"{API_BASE}/api/v1/auth/google/start",
+            google_auth_url,
             use_container_width=True,
         )
+        
 
         with st.form("eg_login"):
 
