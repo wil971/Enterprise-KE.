@@ -756,9 +756,8 @@ async def google_login_callback(
   google_id = google_profile.get("sub")
   email = google_profile.get("email", "").strip().lower()
   email_verified = google_profile.get("email_verified", False)
-  full_name = (
-      google_profile.get("name") or email.split("@")
-  ).strip()
+  email_prefix, _, domain = email.partition("@")
+  full_name = (google_profile.get("name") or email_prefix).strip()
 
   if not google_id or not email or not email_verified:
     raise HTTPException(
@@ -771,7 +770,6 @@ async def google_login_callback(
   user = result.scalar_one_or_none()
 
   if not user:
-    domain = email.split("@")[-1]
     personal_domains = {
         "gmail.com",
         "googlemail.com",
@@ -797,10 +795,11 @@ async def google_login_callback(
 
     # 3. Otherwise create a new organization workspace
     if not organization:
+      company_label, _, _ = domain.partition(".")
       org_name = (
           f"{full_name}'s Workspace"
           if domain in personal_domains
-          else domain.split(".").capitalize()
+          else company_label.capitalize()
       )
       organization = Organization(name=org_name)
       db.add(organization)
@@ -831,7 +830,7 @@ async def google_login_callback(
 
   # 4. Create JWT and redirect back to Streamlit with token
   jwt_token = create_access_token(user.id, user.tenant_id, user.role)
-  frontend_base = FRONTEND_URL or "https://streamlit.app"
+  frontend_base = FRONTEND_URL or "https://kpndrt.streamlit.app"
   redirect_target = f"{frontend_base}?{urlencode({'token': jwt_token})}"
 
   response = RedirectResponse(url=redirect_target, status_code=302)
@@ -840,6 +839,7 @@ async def google_login_callback(
       path="/api/v1/auth/google",
   )
   return response
+    
     
 
 async def write_audit(
