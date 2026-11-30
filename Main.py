@@ -702,17 +702,10 @@ async def google_login_callback(
         detail="Google sign-in was cancelled or denied.",
     )
 
-  if not code or not state:
+  if not code:
     raise HTTPException(
         status_code=400,
-        detail="Missing authorization code or state.",
-    )
-
-  cookie_state = request.cookies.get(GOOGLE_STATE_COOKIE)
-  if not cookie_state or not secrets.compare_digest(state, cookie_state):
-    raise HTTPException(
-        status_code=400,
-        detail="Invalid OAuth state.",
+        detail="Missing authorization code.",
     )
 
   async with httpx.AsyncClient(timeout=30.0) as client:
@@ -839,6 +832,9 @@ async def google_login_callback(
       path="/api/v1/auth/google",
   )
   return response
+    
+
+
     
     
 
