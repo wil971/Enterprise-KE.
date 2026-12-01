@@ -466,8 +466,8 @@ def login_screen():
 
         card_start()
         st.divider()
-             CLIENT_ID= os.getenv(
-            "CLIENT_ID", st.secrets.get("CLIENT_ID", "")
+        CLIENT_ID= os.getenv(
+        "CLIENT_ID", st.secrets.get("CLIENT_ID", "")
         ).strip()
         google_params = {
             "CLIENT_ID": CLIENT_ID,
