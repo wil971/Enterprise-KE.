@@ -131,7 +131,7 @@ CORS_ORIGINS = [
 # GOOGLE OAUTH — CONFIGURATION
 # ============================================================
 
-client_id= os.getenv("client_id", "").strip()
+CLIENT_ID= os.getenv("CLIENT_ID", "").strip()
 client_secret= os.getenv("client_secret", "").strip()
 
 GOOGLE_CALLBACK_URL = (
