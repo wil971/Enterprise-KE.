@@ -653,7 +653,7 @@ def set_oauth_state_cookie(
 @app.get("/api/v1/auth/google/start")
 async def google_login_start():
 
-    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+    if not client_idor not client_secret:
         raise HTTPException(
             status_code=503,
             detail="Google sign-in is not configured.",
