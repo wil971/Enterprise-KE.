@@ -676,7 +676,7 @@ async def google_login_start():
         + "?"
         + urlencode(params)
     )
-    logger.info("Google OAuth CLIENT_ID configured: %s", bool(CLIENT_ID))
+    logger.info("Google OAuth client_id onfigured: %s", bool(client_id))
     logger.info("Google OAuth parameter keys: %s", list(params.keys()))
 
     response = RedirectResponse(
@@ -715,8 +715,8 @@ async def google_login_callback(
         GOOGLE_TOKEN_URL,
         data={
             "code": code,
-            "client_id": GOOGLE_CLIENT_ID,
-            "client_secret": GOOGLE_CLIENT_SECRET,
+            "client_id": client_id,
+            "client_secret": client_secret,
             "redirect_uri": GOOGLE_CALLBACK_URL,
             "grant_type": "authorization_code",
         },
