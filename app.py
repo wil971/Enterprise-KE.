@@ -465,9 +465,13 @@ def login_screen():
 
         card_start()
         st.divider()
-        CLIENT_ID=os.getenv(
-        "CLIENT_ID", st.secrets.get("CLIENT_ID", "")
-        ).strip()
+        CLIENT_ID = (
+    os.getenv("CLIENT_ID")
+    or os.getenv("CLIENT_ID")
+    or st.secrets.get("CLIENT_ID", "")
+    or st.secrets.get("CLIENT_ID", "")
+).strip()
+        
         google_params = {
             "client_id":CLIENT_ID,
             "redirect_uri": f"{API_BASE}/api/v1/auth/google/callback",
