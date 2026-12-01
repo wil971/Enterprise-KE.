@@ -653,7 +653,7 @@ def set_oauth_state_cookie(
 @app.get("/api/v1/auth/google/start")
 async def google_login_start():
 
-    if not client_idor not client_secret:
+    if not client_id not client_secret:
         raise HTTPException(
             status_code=503,
             detail="Google sign-in is not configured.",
@@ -662,7 +662,7 @@ async def google_login_start():
     state = generate_oauth_state()
 
     params = {
-        "client_id": GOOGLE_CLIENT_ID,
+        "client_id": client_id,
         "redirect_uri": GOOGLE_CALLBACK_URL,
         "response_type": "code",
         "scope": "openid email profile",
