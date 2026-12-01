@@ -135,7 +135,7 @@ CLIENT_ID = os.getenv("CLIENT_ID", "").strip()
 CLIENT_SECRET = os.getenv("CLIENT_SECRET", "").strip()
 
 GOOGLE_CALLBACK_URL = (
-    f"{BACKEND_PUBLIC_URL}/api/v1/auth/google/callback"
+    f"{REDIRECT_URIS}/api/v1/auth/google/callback"
 )
 
 GOOGLE_AUTHORIZATION_URL = (
