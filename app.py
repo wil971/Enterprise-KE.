@@ -466,12 +466,12 @@ def login_screen():
 
         card_start()
         st.divider()
-        CLIENT_ID= os.getenv(
-        "CLIENT_ID", st.secrets.get("CLIENT_ID", "")
+        client_id=os.getenv(
+        "client_id", st.secrets.get("client_id", "")
         ).strip()
         google_params = {
-            "CLIENT_ID": CLIENT_ID,
-            "REDIRECT_URIS": f"{API_BASE}/api/v1/auth/google/callback",
+            "client_id": client_id,
+            "redirect_url": f"{API_BASE}/api/v1/auth/google/callback",
             "response_type": "code",
             "scope": "openid email profile",
             "state": "streamlit_direct",
