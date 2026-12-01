@@ -471,7 +471,7 @@ def login_screen():
         ).strip()
         google_params = {
             "client_id": client_id,
-            "redirect_url": f"{https://enterprise-ke-3.onrender.com}/api/v1/auth/google/callback",
+            "redirect_url": f"{API_BASE}/api/v1/auth/google/callback",
             "response_type": "code",
             "scope": "openid email profile",
             "state": "streamlit_direct",
