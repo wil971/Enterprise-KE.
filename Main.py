@@ -676,6 +676,8 @@ async def google_login_start():
         + "?"
         + urlencode(params)
     )
+        logger.info("Google OAuth CLIENT_ID configured: %s", bool(CLIENT_ID))
+    logger.info("Google OAuth parameter keys: %s", list(params.keys()))
 
     response = RedirectResponse(
         url=google_url,
