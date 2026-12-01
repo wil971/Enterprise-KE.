@@ -662,7 +662,7 @@ async def google_login_start():
     state = generate_oauth_state()
 
     params = {
-        "CLIENT_ID": CLIENT_ID,
+        "client_id": CLIENT_ID,
         "redirect_uri": GOOGLE_CALLBACK_URL,
         "response_type": "code",
         "scope": "openid email profile",
