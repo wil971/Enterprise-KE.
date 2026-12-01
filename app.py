@@ -471,7 +471,7 @@ def login_screen():
         ).strip()
         google_params = {
             "CLIENT_ID": CLIENT_ID,
-            "REDIRECT_URL": f"{API_BASE}/api/v1/auth/google/callback",
+            "REDIRECT_URIS": f"{API_BASE}/api/v1/auth/google/callback",
             "response_type": "code",
             "scope": "openid email profile",
             "state": "streamlit_direct",
