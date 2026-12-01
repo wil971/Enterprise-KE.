@@ -469,7 +469,7 @@ def login_screen():
         "CLIENT_ID", st.secrets.get("CLIENT_ID", "")
         ).strip()
         google_params = {
-            "client_id": CLIENT_ID,
+            "client_id":"CLIENT_ID",
             "redirect_uri": f"{API_BASE}/api/v1/auth/google/callback",
             "response_type": "code",
             "scope": "openid email profile",
