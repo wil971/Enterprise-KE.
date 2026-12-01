@@ -135,7 +135,7 @@ client_id= os.getenv("client_id", "").strip()
 client_secret= os.getenv("client_secret", "").strip()
 
 GOOGLE_CALLBACK_URL = (
-    f"{redirect_url}/api/v1/auth/google/callback"
+    f"{BACKEND_PUBLIC_URL}/api/v1/auth/google/callback"
 )
 
 GOOGLE_AUTHORIZATION_URL = (
