@@ -486,6 +486,7 @@ def login_screen():
         "access_type": "online",
         "prompt": "select_account",
      }
+     
      google_auth_url = (
             "https://accounts.google.com/o/oauth2/v2/auth?"
             + urlencode(google_params)
