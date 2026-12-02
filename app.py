@@ -477,15 +477,16 @@ def login_screen():
 ).strip()
         
         
-        google_params = {
-            "client_id":CLIENT_ID,
-            "redirect_uri": f"{API_BASE}/api/v1/auth/google/callback",
-            "response_type": "code",
-            "scope": "openid email profile",
-            "state": "streamlit_direct",
-            "access_type": "online",
-            "prompt": "select_account",
-        }
+            google_params = {
+        "client_id": CLIENT_ID,
+        "redirect_uri": "https://enterprise-ke-hqrlscaknjikcwz5kpndrt.streamlit.app",
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": "streamlit_direct",
+        "access_type": "online",
+        "prompt": "select_account",
+            }
+        
         google_auth_url = (
             "https://accounts.google.com/o/oauth2/v2/auth?"
             + urlencode(google_params)
