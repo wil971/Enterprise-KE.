@@ -477,7 +477,7 @@ def login_screen():
 ).strip()
         
      
-           google_params={
+    google_params = {
        "client_id": CLIENT_ID,
         "redirect_uri": "https://enterprise-ke-hqrlscaknjikcwz5kpndrt.streamlit.app",
         "response_type": "code",
@@ -485,9 +485,8 @@ def login_screen():
         "state": "streamlit_direct",
         "access_type": "online",
         "prompt": "select_account",
-      }
-        
-        google_auth_url = (
+     }
+     google_auth_url = (
             "https://accounts.google.com/o/oauth2/v2/auth?"
             + urlencode(google_params)
         )
