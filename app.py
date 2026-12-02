@@ -477,8 +477,8 @@ def login_screen():
 ).strip()
         
         
-       google_params = {
-        "client_id": CLIENT_ID,
+ google_params= {
+       "client_id": CLIENT_ID,
         "redirect_uri": "https://enterprise-ke-hqrlscaknjikcwz5kpndrt.streamlit.app",
         "response_type": "code",
         "scope": "openid email profile",
