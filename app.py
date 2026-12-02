@@ -476,7 +476,8 @@ def login_screen():
     )
 ).strip()
         
-      google_params={
+     
+           google_params={
        "client_id": CLIENT_ID,
         "redirect_uri": "https://enterprise-ke-hqrlscaknjikcwz5kpndrt.streamlit.app",
         "response_type": "code",
