@@ -709,7 +709,36 @@ def authentication_router():
 # ------------------------------------------------------------
 # REPLACE PART 1 ENTRY POINT WITH THIS AT THE VERY END
 # ------------------------------------------------------------
+_token = st.query_params.get("session_token")
+if _token and not authenticated():
+    st.session_state.token = _token
+    _me_res = api_get("/api/v1/auth/me")
+    _me = _me_res[1] if isinstance(_me_res, tuple) and len(_me_res) == 2 else _me_res
+    if isinstance(_me, dict) and (_me.get("email") or _me.get("id")):
+        set_authenticated(_token, _me)
+    else:
+        st.session_state.token = None
+        if "session_token" in st.query_params:
+            del st.query_params["session_token"]
 
+_code = st.query_params.get("code")
+if _code and not authenticated():
+    _post_res = api_post(
+        "/api/v1/auth/google/exchange",
+        {
+            "code": _code,
+            "redirect_uri": "https://enterprise-ke-hqrlscaknjikcwz5kpndrt.streamlit.app",
+        },
+    )
+    _res = _post_res[1] if isinstance(_post_res, tuple) and len(_post_res) == 2 else _post_res
+    _tok = (_res or {}).get("access_token") or (_res or {}).get("token")
+    if _tok:
+        st.session_state.token = _tok
+        set_authenticated(_tok, (_res or {}).get("user") or _res)
+        st.query_params.clear()
+        st.query_params["session_token"] = _tok
+        st.rerun()
+        
 if authentication_router():
     run_application()
     
