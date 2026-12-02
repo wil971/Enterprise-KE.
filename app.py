@@ -485,7 +485,7 @@ def login_screen():
         "state": "streamlit_direct",
         "access_type": "online",
         "prompt": "select_account",
-            }
+      }
         
         google_auth_url = (
             "https://accounts.google.com/o/oauth2/v2/auth?"
