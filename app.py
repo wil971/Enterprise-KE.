@@ -468,10 +468,14 @@ def login_screen():
         st.divider()
         CLIENT_ID = (
     os.getenv("CLIENT_ID")
-    or os.getenv("CLIENT_ID")
+    or os.getenv("GOOGLE_CLIENT_ID")
     or st.secrets.get("CLIENT_ID", "")
-    or st.secrets.get("CLIENT_ID", "")
+    or st.secrets.get("GOOGLE_CLIENT_ID", "")
+    or (
+        "29092714487-v7vgifn5hqpfjo7h0q63ut10jquofela.apps.googleusercontent.com"
+    )
 ).strip()
+        
         
         google_params = {
             "client_id":CLIENT_ID,
