@@ -678,30 +678,64 @@ def registration_screen():
 
 
 def authentication_router():
-  # Catch the JWT token returned by Render after Google login
-  oauth_token = st.query_params.get("token")
-  if oauth_token and not authenticated():
-    st.session_state.token = oauth_token
-    status, user_data = api_get("/api/v1/auth/me", authenticated=True)
-    if status == 200 and user_data.get("id"):
-      st.session_state.user = user_data
-      st.session_state.page = "Home"
-      st.query_params.clear()
-      st.rerun()
+    qp = st.query_params
+    oauth_code = qp.get("code")
+    oauth_token = qp.get("token")
+
+    if oauth_code and not authenticated():
+        with st.spinner("Signing in with Google..."):
+            status, data = api_post(
+                "/api/v1/auth/google/exchange",
+                {
+                    "code": oauth_code,
+                    "redirect_uri": "https://enterprise-ke-hqrlscaknjikcwz5kpndrt.streamlit.app",
+                },
+                authenticated=False,
+            )
+        token_val = (
+            data.get("access_token") or data.get("token")
+            if isinstance(data, dict)
+            else None
+        )
+        if status == 200 and token_val:
+            st.session_state.token = token_val
+            if isinstance(data, dict) and data.get("user"):
+                st.session_state.user = data["user"]
+            else:
+                _, user_data = api_get("/api/v1/auth/me", authenticated=True)
+                if isinstance(user_data, dict):
+                    st.session_state.user = user_data
+            st.session_state.page = "Home"
+            st.query_params.clear()
+            st.rerun()
+        else:
+            st.query_params.clear()
+            st.error(f"Google sign-in failed ({status}): {data}")
+
+    if oauth_token and not authenticated():
+        st.session_state.token = oauth_token
+        status, user_data = api_get("/api/v1/auth/me", authenticated=True)
+        if status == 200 and isinstance(user_data, dict) and user_data.get("id"):
+            st.session_state.user = user_data
+            st.session_state.page = "Home"
+            st.query_params.clear()
+            st.rerun()
+        else:
+            st.session_state.token = None
+            st.session_state.user = None
+            st.query_params.clear()
+            st.error("Google sign-in session could not be verified.")
+
+    if authenticated():
+        return True
+
+    if st.session_state.get("auth_mode") == "register":
+        registration_screen()
     else:
-      st.session_state.token = None
-      st.query_params.clear()
-      st.error("Google sign-in session could not be verified.")
+        login_screen()
 
-  if authenticated():
-    return True
-
-  if st.session_state.auth_mode == "register":
-    registration_screen()
-  else:
-    login_screen()
-
-  return False
+    return False
+    
     
 
 
