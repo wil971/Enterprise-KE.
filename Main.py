@@ -717,7 +717,7 @@ async def google_login_callback(
             "code": code,
             "CLIENT_ID": CLIENT_ID,
             "CLIENT_SECRET": CLIENT_SECRET,
-            "redirect_uri": GOOGLE_CALLBACK_URL,
+            "redirect_uri": redirect_uri,
             "grant_type": "authorization_code",
         },
     )
@@ -834,6 +834,109 @@ async def google_login_callback(
       path="/api/v1/auth/google",
   )
   return response
+    class GoogleExchangeRequest(BaseModel):
+    code: str
+    redirect_uri: str
+
+
+@app.post("/api/v1/auth/google/exchange")
+async def google_auth_exchange(
+    payload: GoogleExchangeRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    if not CLIENT_ID or not CLIENT_SECRET:
+        raise HTTPException(
+            status_code=503,
+            detail="Google sign-in is not configured.",
+        )
+
+    code = (payload.code or "").strip()
+    redirect_uri = (payload.redirect_uri or "").strip()
+
+    if not code:
+        raise HTTPException(
+            status_code=400,
+            detail="Missing authorization code.",
+        )
+
+    if not redirect_uri:
+        raise HTTPException(
+            status_code=400,
+            detail="Missing redirect_uri.",
+        )
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        token_response = await client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "code": code,
+                "client_id": CLIENT_ID,
+                "client_secret": CLIENT_SECRET,
+                "redirect_uri": redirect_uri,
+                "grant_type": "authorization_code",
+            },
+        )
+
+        if token_response.status_code != 200:
+            raise HTTPException(
+                status_code=400,
+                detail="Google token exchange failed.",
+            )
+
+        access_token = token_response.json().get("access_token")
+        if not access_token:
+            raise HTTPException(
+                status_code=400,
+                detail="Google access token missing.",
+            )
+
+        profile_response = await client.get(
+            GOOGLE_USERINFO_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+
+        if profile_response.status_code != 200:
+            raise HTTPException(
+                status_code=400,
+                detail="Google profile retrieval failed.",
+            )
+
+    google_profile = profile_response.json()
+    email = (google_profile.get("email") or "").strip().lower()
+    full_name = (
+        google_profile.get("name")
+        or email.split("@")[0]
+        or "User"
+    ).strip()
+
+    if not email:
+        raise HTTPException(
+            status_code=400,
+            detail="Google account did not return an email.",
+        )
+
+    # Match the User lookup/creation and token helper lines already used in google_login_callback
+    result = await db.execute(select(User).where(User.email == email))
+    user = result.scalar_one_or_none()
+    if not user:
+        user = User(email=email, full_name=full_name)
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+
+    app_token = create_access_token({"sub": str(user.id), "email": user.email})
+
+    return {
+        "access_token": app_token,
+        "token_type": "bearer",
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "full_name": getattr(user, "full_name", full_name),
+            "tenant_id": getattr(user, "tenant_id", ""),
+        },
+    }
+    
     
 
 
