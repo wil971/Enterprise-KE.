@@ -752,8 +752,6 @@ if _code and not authenticated():
         st.query_params["session_token"] = _tok
         st.rerun()
         
-if authentication_router():
-    run_application()
     
 # ============================================================
 # PART 3/20 — ENTERPRISE PRODUCT SHELL
