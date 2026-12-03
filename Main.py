@@ -916,7 +916,7 @@ async def google_auth_exchange(
         )
 
 # Match the User lookup/creation and token helper lines already used in google_login_callback
-(
+  (
     try:
    result = await db.execute(select(User).where(User.email == email))
    user = result.scalar_one_or_none()
