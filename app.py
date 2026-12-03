@@ -497,7 +497,8 @@ def login_screen():
         )
         
         
-        
+        if "_eg_login_shown" not in st.session_state: st.session_state["_eg_login_shown"] = True
+            
 
         with st.form("eg_login"):
 
