@@ -834,7 +834,7 @@ async def google_login_callback(
       path="/api/v1/auth/google",
   )
   return response
-    class GoogleExchangeRequest(BaseModel):
+class GoogleExchangeRequest(BaseModel):
     code: str
     redirect_uri: str
 
