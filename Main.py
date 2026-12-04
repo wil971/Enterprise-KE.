@@ -939,9 +939,7 @@ async def google_auth_exchange(
                         detail=f"Google login DB/token error: {type(exc).__name__}: {exc}",
             
         )
-           app_token = create_access_token({"sub": str(user.id), "email": user.email})
-        
-
+          
     return {
         "access_token": app_token,
         "token_type": "bearer",
