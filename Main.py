@@ -919,11 +919,19 @@ async def google_auth_exchange(
     try:
         result = await db.execute(select(User).where(User.email == email))
         user = result.scalar_one_or_none()
-        if not user:
-            user = User(email=email, full_name=full_name)
+                if not user:
+            org = Organization(name=f"{full_name}'s Workspace")
+            db.add(org)
+            await db.flush()
+            user = User(
+                tenant_id=org.id,
+                email=email,
+                full_name=full_name,
+            )
             db.add(user)
             await db.commit()
             await db.refresh(user)
+                    
     except Exception as exc:
         await db.rollback()
         raise HTTPException(
