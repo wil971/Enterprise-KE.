@@ -916,7 +916,7 @@ async def google_auth_exchange(
         )
 
 # Match the User lookup/creation and token helper lines already used in google_login_callback
-    try:
+  try:
         result = await db.execute(select(User).where(User.email == email))
         user = result.scalar_one_or_none()
         if not user:
@@ -926,9 +926,9 @@ async def google_auth_exchange(
              await db.commit()
              await db.refresh(user)
              app_token = create_access_token({"sub": str(user.id), "email": user.email})
-    except Exception as exc:
-    await db.rollback()
-    raise HTTPException(
+except Exception as exc:
+await db.rollback()
+raise HTTPException(
         status_code=500,
         detail=f"Google login DB/token error: {type(exc).__name__}: {exc}",
     )
