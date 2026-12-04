@@ -931,7 +931,7 @@ except Exception as exc:
               detail=f"Google login DB/token error: {type(exc).__name__}: {exc}",
         )
          
-  app_token = create_access_token({"sub": str(user.id), "email": user.email})
+app_token = create_access_token({"sub": str(user.id), "email": user.email})
 
     return {
         "access_token": app_token,
