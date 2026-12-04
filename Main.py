@@ -933,7 +933,7 @@ except Exception as exc:
          
 app_token = create_access_token({"sub": str(user.id), "email": user.email})
 
-    return {
+ return {
         "access_token": app_token,
         "token_type": "bearer",
         "user": {
