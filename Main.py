@@ -916,18 +916,23 @@ async def google_auth_exchange(
         )
 
 # Match the User lookup/creation and token helper lines already used in google_login_callback
-    try:
-        result = await db.execute(select(User).where(User.email == email))
-        user = User(
+        try:
+           result = await db.execute(select(User).where(User.email == email))
+           user = result.scalar_one_or_none()
+           if not user:
+            org = Organization(name=f"{full_name}'s Workspace")
+            db.add(org)
+            await db.flush()
+            user = User(
                 tenant_id=org.id,
                 email=email,
                 password_hash="!google-oauth-only",
                 full_name=full_name,
-                    )
-        
+            )
             db.add(user)
             await db.commit()
             await db.refresh(user)
+            
                     
     except Exception as exc:
         await db.rollback()
