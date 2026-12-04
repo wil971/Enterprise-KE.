@@ -924,8 +924,8 @@ async def google_auth_exchange(
              user = User(email=email, full_name=full_name)
              db.add(user)
              await db.commit()
-            await db.refresh(user)
-            app_token = create_access_token({"sub": str(user.id), "email": user.email})
+             await db.refresh(user)
+             app_token = create_access_token({"sub": str(user.id), "email": user.email})
     except Exception as exc:
     await db.rollback()
     raise HTTPException(
