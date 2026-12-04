@@ -932,7 +932,7 @@ try:
             db.add(user)
             await db.commit()
             await db.refresh(user)
-  except Exception as exc:
+   except Exception as exc:
             await db.rollback()
             raise HTTPException(
             status_code=500,
