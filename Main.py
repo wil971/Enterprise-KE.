@@ -919,7 +919,7 @@ async def google_auth_exchange(
     try:
         result = await db.execute(select(User).where(User.email == email))
         user = result.scalar_one_or_none()
-                if not user:
+        if not user:
             org = Organization(name=f"{full_name}'s Workspace")
             db.add(org)
             await db.flush()
