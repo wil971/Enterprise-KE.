@@ -932,9 +932,9 @@ try:
             db.add(user)
             await db.commit()
             await db.refresh(user)
-  except Exception as exc:
-          await db.rollback()
-        raise HTTPException(
+   except Exception as exc:
+            await db.rollback()
+            raise HTTPException(
             status_code=500,
                         detail=f"Google login DB/token error: {type(exc).__name__}: {exc}",
             
