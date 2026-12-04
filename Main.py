@@ -926,10 +926,10 @@ try:
               await db.refresh(user)
               app_token = create_access_token({"sub": str(user.id), "email": user.email})
 except Exception as exc:
-            await db.rollback()
-            raise HTTPException(
-            status_code=500,
-            detail=f"Google login DB/token error: {type(exc).__name__}: {exc}",
+              await db.rollback()
+              raise HTTPException(
+              status_code=500,
+              detail=f"Google login DB/token error: {type(exc).__name__}: {exc}",
         )
  app_token = create_access_token({"sub": str(user.id), "email": user.email})
 
