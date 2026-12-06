@@ -320,10 +320,23 @@ def api_health():
 # AUTHENTICATION HELPERS
 # ------------------------------------------------------------
 
-def set_authenticated(data):
-    st.session_state.token = data.get("access_token")
+
+def set_authenticated(data, user=None):
+    if user is not None:
+        data = {
+            "access_token": data,
+            "user": user
+        }
+
+    if not isinstance(data, dict):
+        data = {}
+
+    st.session_state.token = (
+        data.get("access_token") or data.get("token")
+    )
     st.session_state.user = data.get("user")
     st.session_state.page = "Home"
+    
 
 
 def clear_authenticated():
