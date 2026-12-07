@@ -1590,80 +1590,101 @@ def render_assistant():
 
     page_header(
         "Knowledge Assistant",
-        "Ask questions about your organization's information.",
+        "Ask questions across your organization's documents.",
     )
 
-    st.markdown("""
-    <div class="eg-card">
-        <div class="eg-card-title">
-            ✧ Ask your organization’s knowledge
-        </div>
-        <div class="eg-card-subtitle">
-            The assistant interface is being connected to
-            the retrieval and answer-generation service.
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown("")
-
-    st.warning(
-        "The current backend has document search but does not "
-        "yet expose a dedicated AI chat endpoint. This interface "
-        "will not fabricate answers."
+    p_status, p_data = api_get("/api/v1/chat/providers")
+    providers = (
+        p_data.get("providers", [])
+        if p_status == 200 and isinstance(p_data, dict)
+        else []
     )
+
+    c1, c2 = st.columns([3, 1])
+    with c1:
+        if providers:
+            st.caption(f"Connected AI: {providers[0]['name']} ({providers[0]['model']})")
+        else:
+            st.warning("AI provider is not configured on the backend yet.")
+    with c2:
+        if st.button("Clear chat", use_container_width=True, key="assistant_clear_chat"):
+            st.session_state.chat_messages = []
+            st.rerun()
 
     if not st.session_state.chat_messages:
-
         st.markdown("### Try asking")
-
         suggestions = [
             "What policies are available?",
             "Find documents about our projects.",
             "What information is in our document library?",
         ]
-
         for i, suggestion in enumerate(suggestions):
-
             if st.button(
                 suggestion,
                 key=f"assistant_suggestion_{i}",
                 use_container_width=True,
             ):
-
-                st.session_state.chat_messages.append({
-                    "role": "user",
-                    "content": suggestion,
-                })
-
-                st.session_state.page = "Search"
-
-                st.session_state.search_query = suggestion
-
+                st.session_state.pending_chat_prompt = suggestion
                 st.rerun()
 
     for message in st.session_state.chat_messages:
-
         with st.chat_message(message["role"]):
-
             st.write(message["content"])
+            sources = message.get("sources") or []
+            if sources:
+                with st.expander(f"Sources ({len(sources)})"):
+                    for src in sources:
+                        st.markdown(f"**{src.get('filename', 'Document')}** (chunk {src.get('chunk_index', 0)})")
+                        st.caption(src.get("snippet", "")[:350])
 
-    prompt = st.chat_input(
-        "Ask a question about your organization..."
-    )
+    prompt = st.chat_input("Ask a question about your organization...")
+    if not prompt and st.session_state.get("pending_chat_prompt"):
+        prompt = st.session_state.pop("pending_chat_prompt")
 
     if prompt:
+        history_payload = [
+            {"role": m["role"], "content": m["content"]}
+            for m in st.session_state.chat_messages[-10:]
+            if m.get("role") in ("user", "assistant") and m.get("content")
+        ]
+        st.session_state.chat_messages.append({"role": "user", "content": prompt})
 
-        st.session_state.chat_messages.append({
-            "role": "user",
-            "content": prompt,
-        })
+        with st.chat_message("user"):
+            st.write(prompt)
 
-        st.session_state.search_query = prompt
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking with your organization's knowledge..."):
+                status, data = api_post(
+                    "/api/v1/chat",
+                    {
+                        "message": prompt,
+                        "history": history_payload,
+                    },
+                )
 
-        st.session_state.page = "Search"
+            if status == 200 and isinstance(data, dict) and data.get("answer"):
+                answer = data["answer"]
+                st.write(answer)
+                sources = data.get("sources") or []
+                if sources:
+                    with st.expander(f"Sources ({len(sources)})"):
+                        for src in sources:
+                            st.markdown(f"**{src.get('filename', 'Document')}** (chunk {src.get('chunk_index', 0)})")
+                            st.caption(src.get("snippet", "")[:350])
 
-        st.rerun()
+                st.session_state.chat_messages.append({
+                    "role": "assistant",
+                    "content": answer,
+                    "sources": sources,
+                })
+            else:
+                err = data.get("detail", "AI request failed.") if isinstance(data, dict) else str(data)
+                st.error(err)
+                st.session_state.chat_messages.append({
+                    "role": "assistant",
+                    "content": f"Error: {err}",
+                })
+                
 
 
 # Router addition:
