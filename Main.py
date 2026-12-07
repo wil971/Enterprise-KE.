@@ -2090,6 +2090,138 @@ async def detailed_health():
         "status": "healthy" if healthy else "degraded",
         "services": status,
     }
+    # ============================================================
+# DEDICATED ENTERPRISE AI CHAT (NVIDIA NIM)
+# ============================================================
+
+NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY", "").strip()
+NVIDIA_MODEL = os.getenv("NVIDIA_MODEL", "meta/llama-3.1-70b-instruct").strip()
+NVIDIA_BASE_URL = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").strip().rstrip("/")
+
+
+class ChatMessageItem(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=8000)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[ChatMessageItem] = Field(default_factory=list)
+    max_sources: int = Field(default=6, ge=1, le=15)
+
+
+@app.get("/api/v1/chat/providers")
+async def list_chat_providers(user: User = Depends(get_current_user)):
+    return {
+        "configured": bool(NVIDIA_API_KEY),
+        "providers": (
+            [{"id": "nvidia", "name": "NVIDIA NIM", "model": NVIDIA_MODEL}]
+            if NVIDIA_API_KEY else []
+        ),
+    }
+
+
+@app.post("/api/v1/chat")
+async def enterprise_ai_chat(
+    payload: ChatRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not NVIDIA_API_KEY:
+        raise HTTPException(503, "Missing NVIDIA_API_KEY in Render Environment.")
+
+    terms = [t.lower() for t in re.findall(r"[a-zA-Z0-9_]{3,}", payload.message)]
+    candidates = []
+
+    try:
+        async with neo4j_driver.session(database=NEO4J_DATABASE) as session:
+            result = await session.run(
+                """
+                MATCH (d:Document {tenant_id: $tenant_id})-[:HAS_CHUNK]->(c:DocumentChunk {tenant_id: $tenant_id})
+                RETURN d.id AS document_id, d.filename AS filename, c.chunk_index AS chunk_index, c.text AS text
+                LIMIT 200
+                """,
+                tenant_id=user.tenant_id,
+            )
+            for rec in await result.data():
+                text = (rec.get("text") or "").strip()
+                if not text:
+                    continue
+                lowered = f"{rec.get('filename', '')} {text}".lower()
+                score = sum(3 + min(lowered.count(t), 5) for t in terms if t in lowered)
+                candidates.append({
+                    "document_id": rec.get("document_id", ""),
+                    "filename": rec.get("filename", "Document"),
+                    "chunk_index": rec.get("chunk_index", 0),
+                    "snippet": text[:1200],
+                    "score": score,
+                })
+    except Exception:
+        logger.exception("Neo4j retrieval failed, falling back to PostgreSQL.")
+
+    if not candidates:
+        res = await db.execute(
+            select(Document).where(Document.tenant_id == user.tenant_id).order_by(Document.created_at.desc()).limit(50)
+        )
+        for doc in res.scalars().all():
+            for idx, chunk in enumerate(split_text(doc.extracted_text or "")[:5]):
+                lowered = f"{doc.filename} {chunk}".lower()
+                score = sum(3 + min(lowered.count(t), 5) for t in terms if t in lowered)
+                candidates.append({
+                    "document_id": doc.id,
+                    "filename": doc.filename,
+                    "chunk_index": idx,
+                    "snippet": chunk[:1200],
+                    "score": score,
+                })
+
+    candidates.sort(key=lambda x: x["score"], reverse=True)
+    sources = [c for c in candidates if c["score"] > 0][:payload.max_sources] or candidates[:payload.max_sources]
+
+    context_text = (
+        "\n\n---\n\n".join(f"[{s['filename']} | chunk {s['chunk_index']}]\n{s['snippet']}" for s in sources)
+        if sources else "No documents uploaded in this workspace yet."
+    )
+
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You are an enterprise knowledge assistant. Answer clearly using the organization's "
+                "document excerpts below and cite filenames. If the answer is not in the documents, say so clearly.\n\n"
+                f"DOCUMENT CONTEXT:\n{context_text}"
+            ),
+        },
+        *[{"role": m.role, "content": m.content} for m in payload.history[-10:]],
+        {"role": "user", "content": payload.message},
+    ]
+
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        resp = await client.post(
+            f"{NVIDIA_BASE_URL}/chat/completions",
+            headers={"Authorization": f"Bearer {NVIDIA_API_KEY}", "Content-Type": "application/json"},
+            json={"model": NVIDIA_MODEL, "messages": messages, "temperature": 0.2, "max_tokens": 1500},
+        )
+
+    if resp.status_code != 200:
+        raise HTTPException(502, f"NVIDIA AI error ({resp.status_code}): {resp.text[:300]}")
+
+    answer = resp.json()["choices"][0]["message"]["content"].strip()
+
+    await write_audit(
+        db, user.tenant_id, user.id, "assistant.chat", "chat",
+        details={"model": NVIDIA_MODEL, "sources_used": len(sources)},
+        ip_address=request.client.host if request.client else "",
+    )
+
+    return {
+        "answer": answer,
+        "provider": "NVIDIA NIM",
+        "model": NVIDIA_MODEL,
+        "sources": [{k: v for k, v in s.items() if k != "score"} for s in sources],
+    }
+    
 
 
 # UVICORN APPLICATION STARTUP
