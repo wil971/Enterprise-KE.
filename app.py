@@ -1388,112 +1388,72 @@ def render_documents():
     with tab_upload:
 
         st.subheader("Add knowledge to your workspace")
-
-        st.caption(
-            "Upload documents to extract their text and index "
-            "them in the knowledge graph."
-        )
+        st.caption("Supported formats: PDF, DOCX, TXT, CSV (up to 25 MB per file).")
 
         files = st.file_uploader(
-            "Select files",
+            "Select documents",
+            type=["pdf", "docx", "txt", "csv"],
             accept_multiple_files=True,
             key="eg_doc_upload",
         )
 
         if files:
+            st.markdown(f"**{len(files)} file(s) ready to index:**")
+            for f in files:
+                size_kb = max(1, len(f.getvalue()) // 1024)
+                st.caption(f"• {f.name} ({size_kb:,} KB)")
 
             if st.button(
-                "Upload and index",
+                f"Upload and index {len(files)} file(s)",
                 type="primary",
+                use_container_width=True,
             ):
-
-                for file in files:
-
-                    with st.spinner(
-                        f"Processing {file.name}..."
-                    ):
-
-                        status, data = upload_file_to_backend(
-                            file
-                        )
+                progress = st.progress(0)
+                for idx, file in enumerate(files):
+                    with st.spinner(f"Processing {file.name}..."):
+                        status, data = upload_file_to_backend(file)
 
                     if status == 200:
-
                         st.success(
-                            f"{file.name} indexed successfully."
+                            f"{file.name} indexed ({data.get('chunks_indexed', 0)} chunks)."
                         )
-
-                        st.json(data)
-
                     else:
+                        detail = data.get("detail", "Upload failed") if isinstance(data, dict) else str(data)
+                        st.error(f"{file.name}: {detail}")
 
-                        st.error(
-                            f"{file.name}: "
-                            f"{data.get('detail', 'Upload failed')}"
-                        )
+                    progress.progress((idx + 1) / len(files))
 
     with tab_library:
 
-        if st.button(
-            "Refresh library",
-            key="eg_refresh_documents",
-        ):
+        if st.button("Refresh library", key="eg_refresh_documents"):
             st.rerun()
 
         documents = load_documents()
 
         if documents is None:
-
-            st.error(
-                "Could not load documents from your backend."
-            )
-
+            st.error("Could not load documents from your backend.")
             return
 
-        st.markdown(
-            f"**{len(documents)} documents**"
-        )
+        st.markdown(f"**{len(documents)} documents**")
 
         if not documents:
-
-            st.info(
-                "Your document library is empty. "
-                "Upload documents to begin."
-            )
-
+            st.info("Your document library is empty. Upload documents to begin.")
             return
 
         for document in documents:
-
             card_start()
-
-            st.markdown(
-                f"### ▤ {document.get('filename', 'Document')}"
-            )
-
-            st.caption(
-                f"Source: {document.get('source', 'Unknown')}"
-            )
-
+            st.markdown(f"### ▤ {document.get('filename', 'Document')}")
+            st.caption(f"Source: {document.get('source', 'Unknown')}")
             created_at = document.get("created_at")
-
             if created_at:
                 st.caption(f"Created: {created_at}")
-
             document_id = document.get("id")
-
-            if st.button(
-                "View document",
-                key=f"doc_view_{document_id}",
-            ):
-
+            if st.button("View document", key=f"doc_view_{document_id}"):
                 st.session_state.selected_document = document_id
-
                 st.session_state.page = "Document Viewer"
-
                 st.rerun()
-
             card_end()
+            
 
 
 # Add "Document Viewer" to navigation in Part 3
