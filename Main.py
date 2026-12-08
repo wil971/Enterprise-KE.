@@ -1164,6 +1164,8 @@ async def get_audit_logs(
 
 
 def extract_document_text(filename: str, content: bytes) -> str:
+        extension = Path(filename).suffix.lower()
+    
 
     if extension == ".txt":
         return content.decode("utf-8", errors="replace")
