@@ -1656,26 +1656,38 @@ def render_assistant():
 # PART 9/20 — KNOWLEDGE GRAPH LIBRARY
 # ============================================================
 
+def _render_interactive_pyvis(net_builder):
+    try:
+        import streamlit.components.v1 as components
+        from pyvis.network import Network
+
+        net = Network(
+            height="480px",
+            width="100%",
+            bgcolor="#ffffff",
+            font_color="#1e293b",
+            directed=True,
+        )
+        net.barnes_hut(gravity=-3000, central_gravity=0.3, spring_length=140)
+        net_builder(net)
+        html = net.generate_html()
+        components.html(html, height=500, scrolling=False)
+        return True
+    except Exception:
+        return False
+
+
 def render_knowledge_graph():
 
     page_header(
         "Knowledge Graph",
-        "Explore documents indexed in your knowledge graph.",
+        "Explore documents and relationships indexed in your knowledge graph.",
     )
 
-    status, data = api_get(
-        "/api/v1/graph/documents"
-    )
+    status, data = api_get("/api/v1/graph/documents")
 
     if status != 200:
-
-        st.error(
-            data.get(
-                "detail",
-                "Graph service could not be reached."
-            )
-        )
-
+        st.error(data.get("detail", "Graph service could not be reached."))
         return
 
     nodes = data.get("nodes", [])
@@ -1683,138 +1695,147 @@ def render_knowledge_graph():
     st.markdown("")
 
     a, b = st.columns(2)
-
     a.metric("Graph documents", len(nodes))
-
     b.metric(
         "Indexed chunks",
-        sum(
-            int(node.get("chunk_count", 0) or 0)
-            for node in nodes
-        ),
+        sum(int(node.get("chunk_count", 0) or 0) for node in nodes),
     )
 
     st.markdown("")
 
     if not nodes:
-
-        st.info(
-            "No documents are currently available in the graph."
-        )
-
+        st.info("No documents are currently available in the graph.")
         return
 
+    st.subheader("Interactive knowledge map")
+    st.caption("Drag nodes or scroll to zoom. Hover over a node for details.")
+
+    def _build_workspace_graph(net):
+        org_label = current_user().get("organization_name") or "Workspace"
+        net.add_node(
+            "workspace_root",
+            label=org_label,
+            title=f"{org_label} ({len(nodes)} documents)",
+            color="#0f172a",
+            font={"color": "#ffffff", "size": 16},
+            size=34,
+        )
+        for node in nodes:
+            doc_id = node.get("id", "")
+            fname = node.get("filename", "Document")
+            chunks = int(node.get("chunk_count", 0) or 0)
+            net.add_node(
+                f"doc_{doc_id}",
+                label=fname,
+                title=f"{fname} | {chunks} chunk(s)",
+                color="#2563eb",
+                font={"color": "#1e293b", "size": 13},
+                size=18 + min(chunks * 2, 18),
+            )
+            net.add_edge("workspace_root", f"doc_{doc_id}", label="CONTAINS", color="#cbd5e1")
+            for c_idx in range(min(chunks, 5)):
+                c_id = f"chunk_{doc_id}_{c_idx}"
+                net.add_node(
+                    c_id,
+                    label=f"Chunk {c_idx}",
+                    title=f"{fname} — Chunk {c_idx}",
+                    color="#6366f1",
+                    font={"color": "#475569", "size": 11},
+                    size=11,
+                )
+                net.add_edge(f"doc_{doc_id}", c_id, label="HAS_CHUNK", color="#e2e8f0")
+
+    if not _render_interactive_pyvis(_build_workspace_graph):
+        dot_lines = ['digraph G {', '  rankdir=LR;', '  "Workspace" [shape=box, style=filled, fillcolor="#2563eb", fontcolor=white];']
+        for node in nodes:
+            fname = str(node.get("filename", "Document")).replace('"', "'")
+            dot_lines.append(f'  "Workspace" -> "{fname}";')
+        dot_lines.append('}')
+        st.graphviz_chart("\n".join(dot_lines))
+
+    st.markdown("")
     st.subheader("Indexed knowledge")
 
     for node in nodes:
-
         card_start()
-
-        st.markdown(
-            f"### ◈ {node.get('filename', 'Document')}"
-        )
-
-        st.caption(
-            f"Document ID: {node.get('id', '')}"
-        )
-
-        st.caption(
-            f"Knowledge chunks: {node.get('chunk_count', 0)}"
-        )
-
-        if st.button(
-            "Explore document",
-            key=f"graph_explore_{node.get('id')}",
-        ):
-
+        st.markdown(f"### ◈ {node.get('filename', 'Document')}")
+        st.caption(f"Document ID: {node.get('id', '')}")
+        st.caption(f"Knowledge chunks: {node.get('chunk_count', 0)}")
+        if st.button("Explore document", key=f"graph_explore_{node.get('id')}"):
             st.session_state.selected_document = node.get("id")
-
             st.session_state.page = "Graph Explorer"
-
             st.rerun()
-
         card_end()
-
         st.markdown("")
 
 
-# Router addition:
-#
-# elif page == "Knowledge Graph":
-#     render_knowledge_graph()
-
-# ============================================================
-# PART 10/20 — GRAPH DOCUMENT EXPLORER
-# ============================================================
-
 def render_graph_explorer():
 
-    document_id = st.session_state.get(
-        "selected_document"
-    )
+    document_id = st.session_state.get("selected_document")
 
     if not document_id:
-
         st.info("Choose a graph document to explore.")
-
         if st.button("Return to graph"):
             st.session_state.page = "Knowledge Graph"
             st.rerun()
-
         return
 
     if st.button("← Back to knowledge graph"):
         st.session_state.page = "Knowledge Graph"
         st.rerun()
 
-    status, data = api_get(
-        f"/api/v1/graph/explore/{document_id}"
-    )
+    status, data = api_get(f"/api/v1/graph/explore/{document_id}")
 
-    if status != 200:
-
-        st.error(
-            data.get(
-                "detail",
-                "Graph exploration is currently unavailable."
-            )
-        )
-
-        st.caption(
-            "The backend graph-exploration route needs "
-            "to be corrected and tested."
-        )
-
+    if status != 200 or not isinstance(data, dict):
+        detail = data.get("detail", "Graph exploration is currently unavailable.") if isinstance(data, dict) else str(data)
+        st.error(detail)
         return
 
-    page_header(
-        data.get("filename", "Graph Explorer"),
-        "Explore the document's indexed knowledge chunks.",
-    )
+    filename = data.get("filename", "Graph Explorer")
+    page_header(filename, "Explore the document's interactive graph and indexed chunks.")
 
     chunks = data.get("chunks", [])
-
     st.metric("Chunks", len(chunks))
 
     if not chunks:
-
         st.info("No chunks are available.")
-
         return
 
-    for chunk in chunks:
+    st.subheader("Document chunk graph")
 
-        card_start()
-
-        st.markdown(
-            f"**Chunk {chunk.get('chunk_index', 0)}**"
+    def _build_doc_graph(net):
+        net.add_node(
+            "doc_root",
+            label=filename,
+            title=f"{filename} ({len(chunks)} chunks)",
+            color="#2563eb",
+            font={"color": "#ffffff", "size": 15},
+            size=32,
         )
+        for chunk in chunks:
+            idx = chunk.get("chunk_index", 0)
+            preview = (chunk.get("text") or "")[:240].replace("\n", " ")
+            c_node = f"chunk_{idx}"
+            net.add_node(
+                c_node,
+                label=f"Chunk {idx}",
+                title=preview,
+                color="#6366f1",
+                font={"color": "#1e293b", "size": 12},
+                size=18,
+            )
+            net.add_edge("doc_root", c_node, label="HAS_CHUNK", color="#94a3b8")
 
+    _render_interactive_pyvis(_build_doc_graph)
+
+    st.markdown("")
+    for chunk in chunks:
+        card_start()
+        st.markdown(f"**Chunk {chunk.get('chunk_index', 0)}**")
         st.write(chunk.get("text", ""))
-
         card_end()
-
         st.markdown("")
+        
 
 
 # Router addition:
