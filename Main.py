@@ -1297,6 +1297,22 @@ async def index_document_in_graph(
                 chunk_text=chunk,
                 chunk_index=index,
             )
+            
+        entities = await extract_graph_entities("\n".join(chunks[:3]))
+        for ent in entities:
+            await session.run(
+                """
+                MATCH (d:Document {id: $document_id, tenant_id: $tenant_id})
+                MERGE (e:Entity {name: $name, tenant_id: $tenant_id})
+                SET e.type = $etype
+                MERGE (d)-[:MENTIONS]->(e)
+                """,
+                document_id=document_id,
+                tenant_id=tenant_id,
+                name=ent["name"],
+                etype=ent["type"],
+            )
+            
 
 
 @app.post("/api/v1/documents/upload")
