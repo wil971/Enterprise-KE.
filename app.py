@@ -759,7 +759,6 @@ if _code and not authenticated():
         st.session_state.token = _tok
         set_authenticated(_tok, (_res or {}).get("user") or _res)
         st.query_params.clear()
-        st.query_params["session_token"] = _tok
         st.rerun()
         
     
