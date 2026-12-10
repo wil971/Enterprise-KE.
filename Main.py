@@ -1521,7 +1521,7 @@ async def get_graph_documents(
         database=NEO4J_DATABASE
     ) as session:
 
-       result = await session.run(
+        result = await session.run(
             """
             MATCH (d:Document {tenant_id: $tenant_id})
             OPTIONAL MATCH (d)-[:HAS_CHUNK]->(c:DocumentChunk {tenant_id: $tenant_id})
