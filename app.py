@@ -91,7 +91,8 @@ html, body, [class*="css"] {
     background: #ffffff;
     border-right: 1px solid #e8ebf0;
 }
-[data-testid="stToolbar"] { display: none !important; }
+[data-testid="stToolbarActions"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"] { display: none !important; }
+
 
 [data-testid="stSidebar"] > div:first-child {
     padding-top: 1rem;
