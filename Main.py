@@ -1217,8 +1217,41 @@ def split_text(
         start = end - overlap
 
     return chunks
-
-
+    
+async def extract_graph_entities(text: str) -> list[dict]:
+    api_key = os.getenv("NVIDIA_API_KEY", "").strip()
+    model = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b").strip()
+    if not api_key or not text.strip():
+        return []
+    prompt = (
+        "Extract up to 6 key business entities from this document. "
+        "Return ONLY a JSON array of objects with keys 'name' and 'type' "
+        "(type must be one of: Organization, Person, Policy, Topic, Regulation). "
+        f"Text:\n{text[:3500]}"
+    )
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(
+                "https://integrate.api.nvidia.com/v1/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0.1, "max_tokens": 300},
+            )
+        if resp.status_code != 200:
+            return []
+        raw = resp.json()["choices"][0]["message"]["content"].strip()
+        match = re.search(r"\[.*\]", raw, re.DOTALL)
+        items = json.loads(match.group(0) if match else raw)
+        seen, out = set(), []
+        for item in items:
+            name = str(item.get("name", "")).strip()
+            etype = str(item.get("type", "Topic")).strip()
+            if name and name.lower() not in seen:
+                seen.add(name.lower())
+                out.append({"name": name[:60], "type": etype})
+        return out[:6]
+    except Exception:
+        return []
+        
 async def index_document_in_graph(
     document_id: str,
     tenant_id: str,
