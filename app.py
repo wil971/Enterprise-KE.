@@ -1047,7 +1047,7 @@ def render_home():
     # Knowledge overview
     st.subheader("Your knowledge workspace")
 
-        s_docs, d_docs = api_get("/api/v1/documents")
+    s_docs, d_docs = api_get("/api/v1/documents")
     docs_list = d_docs if isinstance(d_docs, list) else (d_docs or {}).get("documents", []) if isinstance(d_docs, dict) else []
     s_graph, d_graph = api_get("/api/v1/graph/documents")
     graph_nodes = (d_graph or {}).get("nodes", []) if isinstance(d_graph, dict) else []
