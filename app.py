@@ -1004,15 +1004,9 @@ def render_home():
         ">
             What are you looking for?
         </div>
-
-        <div style="
-            font-size:12px;
-            color:#7b8492;
-            margin-bottom:15px;
-        ">
-            Search your organization's knowledge or ask a question.
-        </div>
-    </div>
+            <div style="font-size:12px;color:#7b8492;margin-bottom:15px;">Search your organization's knowledge or ask a question.</div>
+            
+   </div>
     """, unsafe_allow_html=True)
 
     query = st.text_input(
