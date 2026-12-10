@@ -1521,19 +1521,20 @@ async def get_graph_documents(
         database=NEO4J_DATABASE
     ) as session:
 
-        result = await session.run(
+    result = await session.run(
             """
             MATCH (d:Document {tenant_id: $tenant_id})
-            OPTIONAL MATCH (d)-[:HAS_CHUNK]->(c:DocumentChunk {
-                tenant_id: $tenant_id
-            })
+            OPTIONAL MATCH (d)-[:HAS_CHUNK]->(c:DocumentChunk {tenant_id: $tenant_id})
+            OPTIONAL MATCH (d)-[:MENTIONS]->(e:Entity {tenant_id: $tenant_id})
             RETURN d.id AS id,
                    d.filename AS filename,
-                   count(c) AS chunk_count
+                   count(DISTINCT c) AS chunk_count,
+                   [x IN collect(DISTINCT {name: e.name, type: e.type}) WHERE x.name IS NOT NULL] AS entities
             ORDER BY filename
             """,
             tenant_id=user.tenant_id,
-        )
+                )
+        
 
         records = await result.data()
 
