@@ -1047,17 +1047,22 @@ def render_home():
     # Knowledge overview
     st.subheader("Your knowledge workspace")
 
+        s_docs, d_docs = api_get("/api/v1/documents")
+    docs_list = d_docs if isinstance(d_docs, list) else (d_docs or {}).get("documents", []) if isinstance(d_docs, dict) else []
+    s_graph, d_graph = api_get("/api/v1/graph/documents")
+    graph_nodes = (d_graph or {}).get("nodes", []) if isinstance(d_graph, dict) else []
+    s_team, d_team = api_get("/api/v1/team")
+    people_count = len(d_team) if s_team == 200 and isinstance(d_team, list) else 1
+    conn_count = sum(n.get("chunk_count", 0) for n in graph_nodes) + len(graph_nodes)
+    sources_count = len({d.get("source", "upload") for d in docs_list}) if docs_list else 0
+
     m1, m2, m3, m4 = st.columns(4)
 
-    m1.metric("Documents", "—", help="Connected document collection")
-    m2.metric("Knowledge sources", "—", help="Connected source systems")
-    m3.metric("Knowledge connections", "—", help="Graph relationships")
-    m4.metric("People", "—", help="Workspace members")
+    m1.metric("Documents", len(docs_list), help="Connected document collection")
+    m2.metric("Knowledge sources", sources_count, help="Connected source systems")
+    m3.metric("Knowledge connections", conn_count, help="Graph relationships")
+    m4.metric("People", people_count, help="Workspace members")
 
-    st.caption(
-        "Metrics will be populated from backend endpoints "
-        "as those integrations are implemented."
-    )
 
     st.markdown("")
 
