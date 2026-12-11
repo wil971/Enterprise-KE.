@@ -929,6 +929,14 @@ async def google_auth_exchange(
                 password_hash="!google-oauth-only",
                 full_name=full_name,
             )
+            user = User(
+            tenant_id=org.id,
+            email=email,
+            password_hash="!google-oauth-only",
+            full_name=full_name,
+            role="admin",
+                    )
+           
             db.add(user)
             await db.commit()
             await db.refresh(user)
