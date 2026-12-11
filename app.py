@@ -1733,8 +1733,8 @@ def render_knowledge_graph():
                 size=18 + min(chunks * 2, 18),
             )
             net.add_edge("workspace_root", f"doc_{doc_id}", label="CONTAINS", color="#cbd5e1")
-           entities = node.get("entities") or []
-           color_map = {"Organization": "#0d9488", "Person": "#7c3aed", "Policy": "#4f46e5", "Regulation": "#d97706", "Topic": "#10b981"}
+        entities = node.get("entities") or []
+        color_map = {"Organization": "#0d9488", "Person": "#7c3aed", "Policy": "#4f46e5", "Regulation": "#d97706", "Topic": "#10b981"}
         if entities:
             for ent in entities[:6]:
                 ename = str(ent.get("name", "")).strip()
