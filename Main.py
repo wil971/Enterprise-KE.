@@ -940,8 +940,8 @@ async def google_auth_exchange(
             db.add(user)
             await db.commit()
             await db.refresh(user)
-        else:
-            if user.role != "admin":
+  else:
+      if user.role != "admin":
             adm = await db.execute(select(User.id).where(User.tenant_id == user.tenant_id, User.role == "admin"))
             if not adm.scalar_one_or_none():
                 user.role = "admin"
