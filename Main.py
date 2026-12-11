@@ -249,6 +249,15 @@ async def root():
         "status": "online",
         "documentation": f"{BACKEND_PUBLIC_URL}/docs",
     }
+ @app.get("/privacy", response_class=HTMLResponse)
+ async def privacy_policy():
+     return "<html><body style='font-family:sans-serif;max-width:720px;margin:40px auto;line-height:1.6'><h1>Enterprise GraphRAG Privacy Policy</h1><p>Enterprise GraphRAG processes organizational documents, Google Drive files, and user account information solely to provide tenant-isolated search, knowledge graph indexing, and AI assistance. Data is isolated per workspace and is never shared across organizations.</p><p>Contact: jokerwili7@gmail.com</p></body></html>"
+
+
+@app.get("/terms", response_class=HTMLResponse)
+async def terms_of_service():
+     return "<html><body style='font-family:sans-serif;max-width:720px;margin:40px auto;line-height:1.6'><h1>Enterprise GraphRAG Terms of Service</h1><p>By accessing Enterprise GraphRAG, you agree to upload and connect only authorized organizational content and use the platform in accordance with applicable data governance policies.</p><p>Contact: jokerwili7@gmail.com</p></body></html>"
+    
 
 
 @app.get("/health")
