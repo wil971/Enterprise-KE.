@@ -1733,17 +1733,37 @@ def render_knowledge_graph():
                 size=18 + min(chunks * 2, 18),
             )
             net.add_edge("workspace_root", f"doc_{doc_id}", label="CONTAINS", color="#cbd5e1")
+           entities = node.get("entities") or []
+           color_map = {"Organization": "#0d9488", "Person": "#7c3aed", "Policy": "#4f46e5", "Regulation": "#d97706", "Topic": "#10b981"}
+        if entities:
+            for ent in entities[:6]:
+                ename = str(ent.get("name", "")).strip()
+                etype = str(ent.get("type", "Topic")).strip()
+                if not ename:
+                    continue
+                ent_id = f"ent_{ename.lower()}"
+                net.add_node(
+                    ent_id,
+                    label=ename,
+                    title=f"{etype}: {ename}",
+                    color=color_map.get(etype, "#10b981"),
+                    font={"color": "#1e293b", "size": 12},
+                    size=16,
+                )
+                net.add_edge(f"doc_{doc_id}", ent_id, label="MENTIONS", color="#94a3b8")
+        else:
             for c_idx in range(min(chunks, 5)):
                 c_id = f"chunk_{doc_id}_{c_idx}"
                 net.add_node(
                     c_id,
                     label=f"Chunk {c_idx}",
-                    title=f"{fname} — Chunk {c_idx}",
+                    title=f"{fname} - Chunk {c_idx}",
                     color="#6366f1",
                     font={"color": "#475569", "size": 11},
                     size=11,
                 )
-                net.add_edge(f"doc_{doc_id}", c_id, label="HAS_CHUNK", color="#e2e8f0")
+                net.add_edge(f"doc_{doc_id}", c_id, label="HAS_CHUNK", color="#cbd5e1")
+                
 
     if not _render_interactive_pyvis(_build_workspace_graph):
         dot_lines = ['digraph G {', '  rankdir=LR;', '  "Workspace" [shape=box, style=filled, fillcolor="#2563eb", fontcolor=white];']
