@@ -249,8 +249,8 @@ async def root():
         "status": "online",
         "documentation": f"{BACKEND_PUBLIC_URL}/docs",
     }
- @app.get("/privacy", response_class=HTMLResponse)
- async def privacy_policy():
+@app.get("/privacy", response_class=HTMLResponse)
+async def privacy_policy():
      return "<html><body style='font-family:sans-serif;max-width:720px;margin:40px auto;line-height:1.6'><h1>Enterprise GraphRAG Privacy Policy</h1><p>Enterprise GraphRAG processes organizational documents, Google Drive files, and user account information solely to provide tenant-isolated search, knowledge graph indexing, and AI assistance. Data is isolated per workspace and is never shared across organizations.</p><p>Contact: jokerwili7@gmail.com</p></body></html>"
 
 
