@@ -745,6 +745,25 @@ if _token and not authenticated():
         st.session_state.token = None
         if "session_token" in st.query_params:
             del st.query_params["session_token"]
+            
+_gdrive_code = st.query_params.get("code")
+_oauth_state = st.query_params.get("state")
+if _gdrive_code and _oauth_state == "gdrive_connect" and authenticated():
+    _gs, _gd = api_post(
+        "/api/v1/connectors/google-drive/sync",
+        {
+            "code": _gdrive_code,
+            "redirect_uri": "https://enterprise-ke-hqrlscaknjikcwz5kpndrt.streamlit.app",
+        },
+    )
+    st.query_params.clear()
+    if _gs == 200 and isinstance(_gd, dict):
+        st.session_state["gdrive_sync_msg"] = f"Synced {_gd.get('imported_count', 0)} file(s) from Google Drive."
+    else:
+        st.session_state["gdrive_sync_err"] = (_gd or {}).get("detail", "Google Drive sync failed.") if isinstance(_gd, dict) else "Google Drive sync failed."
+    st.session_state.page = "Sources"
+    st.rerun()
+    
 
 _code = st.query_params.get("code")
 if _code and not authenticated():
