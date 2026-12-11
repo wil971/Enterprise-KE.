@@ -1441,18 +1441,45 @@ def render_documents():
             return
 
         for document in documents:
-            card_start()
-            st.markdown(f"### ▤ {document.get('filename', 'Document')}")
-            st.caption(f"Source: {document.get('source', 'Unknown')}")
-            created_at = document.get("created_at")
-            if created_at:
-                st.caption(f"Created: {created_at}")
             document_id = document.get("id")
-            if st.button("View document", key=f"doc_view_{document_id}"):
-                st.session_state.selected_document = document_id
-                st.session_state.page = "Document Viewer"
-                st.rerun()
-            card_end()
+            fname = document.get("filename", "Document")
+            with st.container(border=True):
+                st.markdown(f"### ▤ {fname}")
+                st.caption(f"Source: {document.get('source', 'Unknown')}")
+                created_at = document.get("created_at")
+                if created_at:
+                    st.caption(f"Created: {created_at}")
+                b1, b2, b3 = st.columns(3)
+                with b1:
+                    if st.button("View", key=f"doc_view_{document_id}", use_container_width=True):
+                        st.session_state.selected_document = document_id
+                        st.session_state.page = "Document Viewer"
+                        st.rerun()
+                with b2:
+                    if st.button("Re-index Graph", key=f"doc_reindex_{document_id}", use_container_width=True):
+                        with st.spinner("Extracting entities..."):
+                            r_status, r_data = api_post(f"/api/v1/documents/{document_id}/reindex", {})
+                        if r_status == 200:
+                            st.success("Graph updated!")
+                        else:
+                            st.error(r_data.get("detail", "Re-index failed") if isinstance(r_data, dict) else "Re-index failed")
+                with b3:
+                    if st.button("Delete", key=f"doc_del_{document_id}", use_container_width=True):
+                        d_status, d_data = api_delete(f"/api/v1/documents/{document_id}")
+                        if d_status == 200:
+                            st.rerun()
+                        else:
+                            st.error(d_data.get("detail", "Delete failed") if isinstance(d_data, dict) else "Delete failed")
+                with st.expander("Rename"):
+                    new_name = st.text_input("New filename", value=fname, key=f"doc_ren_in_{document_id}")
+                    if st.button("Save name", key=f"doc_ren_btn_{document_id}"):
+                        if new_name.strip():
+                            n_status, n_data = api_post(f"/api/v1/documents/{document_id}/rename", {"filename": new_name.strip()})
+                            if n_status == 200:
+                                st.rerun()
+                            else:
+                                st.error(n_data.get("detail", "Rename failed") if isinstance(n_data, dict) else "Rename failed")
+                                
             
 
 
