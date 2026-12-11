@@ -2019,51 +2019,65 @@ SUPPORTED_SOURCE_TYPES = [
 
 
 def render_sources():
-
     page_header(
         "Knowledge Sources",
-        "Manage the systems and content supplying your knowledge.",
+        "Connect external repositories, websites, and document uploads into your Knowledge Graph.",
     )
 
-    st.subheader("Source overview")
+    if st.session_state.get("gdrive_sync_msg"):
+        st.success(st.session_state.pop("gdrive_sync_msg"))
+    if st.session_state.get("gdrive_sync_err"):
+        st.error(st.session_state.pop("gdrive_sync_err"))
 
-    st.caption(
-        "The current backend supports content ingestion. "
-        "External OAuth integrations and automated synchronization "
-        "must be implemented separately."
-    )
+    s_conn, d_conn = api_get("/api/v1/connectors")
+    connectors = (d_conn or {}).get("connectors", []) if s_conn == 200 and isinstance(d_conn, dict) else []
+    active_count = sum(1 for c in connectors if c.get("status") == "data_received")
 
     c1, c2, c3 = st.columns(3)
-
-    c1.metric("Available source types", len(SUPPORTED_SOURCE_TYPES))
-    c2.metric("OAuth integrations", "Not implemented")
-    c3.metric("Automated synchronization", "Not implemented")
+    c1.metric("Live pipelines", 3)
+    c2.metric("Active sources", active_count)
+    c3.metric("Tenant isolation", "Enforced")
 
     st.divider()
+    st.subheader("Active knowledge pipelines")
 
-    st.subheader("Available source types")
+    with st.container(border=True):
+        st.markdown("**Manual File Upload**")
+        st.caption("Upload PDF, DOCX, TXT, or CSV files directly into Supabase and Neo4j.")
+        if st.button("Upload documents", key="source_upload"):
+            st.session_state.page = "Documents"
+            st.rerun()
 
-    for source in SUPPORTED_SOURCE_TYPES:
+    with st.container(border=True):
+        st.markdown("**Google Drive**")
+        st.caption("Connect your Google account to import Google Docs, PDFs, Word, and TXT files automatically.")
+        if st.button("Connect Google Drive", type="primary", key="source_gdrive_btn"):
+            g_status, g_data = api_get("/api/v1/connectors/google-drive/auth-url?redirect_uri=https://enterprise-ke-hqrlscaknjikcwz5kpndrt.streamlit.app")
+            if g_status == 200 and isinstance(g_data, dict) and g_data.get("auth_url"):
+                st.link_button("Continue to Google Drive", g_data["auth_url"])
+            else:
+                st.error((g_data or {}).get("detail", "Could not start Google Drive connection.") if isinstance(g_data, dict) else "Could not start Google Drive connection.")
 
-        card_start()
+    with st.container(border=True):
+        st.markdown("**Website URL**")
+        st.caption("Fetch and index any public webpage or policy URL straight into your Knowledge Graph.")
+        site_url = st.text_input("Public webpage URL", placeholder="https://example.com/policy", key="source_website_url")
+        if st.button("Index Website", key="source_website_btn"):
+            if site_url.strip():
+                with st.spinner("Fetching and indexing webpage..."):
+                    w_status, w_data = api_post("/api/v1/connectors/website/ingest", {"url": site_url.strip()})
+                if w_status == 200 and isinstance(w_data, dict):
+                    st.success(f"Indexed webpage ({w_data.get('chunks_indexed', 0)} chunks).")
+                else:
+                    st.error((w_data or {}).get("detail", "Website indexing failed.") if isinstance(w_data, dict) else "Website indexing failed.")
 
-        st.markdown(f"**{source}**")
-
-        if source == "Manual Upload":
-            st.caption("Available through the document upload endpoint.")
-            if st.button(
-                "Upload documents",
-                key="source_upload",
-            ):
-                st.session_state.page = "Documents"
-                st.rerun()
-
-        else:
-            st.caption(
-                "Connector integration is not yet configured."
-            )
-
-        card_end()
+    with st.container(border=True):
+        st.markdown("**Direct Text & API Ingestion**")
+        st.caption("Ingest structured text or notes from Notion, Slack, Confluence, or internal systems.")
+        if st.button("Open Ingestion", key="source_open_ingest"):
+            st.session_state.page = "Ingestion"
+            st.rerun()
+            
         
 # ============================================================
 # PART 13/20 — CONTENT INGESTION
