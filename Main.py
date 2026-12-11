@@ -1447,6 +1447,113 @@ async def get_document(
         "text": document.extracted_text,
         "created_at": document.created_at,
         }
+    class RenameDocumentInput(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+
+
+@app.delete("/api/v1/documents/{document_id}")
+async def delete_document(
+    document_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(Document).where(
+            Document.id == document_id,
+            Document.tenant_id == user.tenant_id,
+        )
+    )
+    document = result.scalar_one_or_none()
+    if not document:
+        raise HTTPException(404, "Document not found.")
+
+    async with neo4j_driver.session(database=NEO4J_DATABASE) as session:
+        await session.run(
+            """
+            MATCH (d:Document {id: $document_id, tenant_id: $tenant_id})
+            OPTIONAL MATCH (d)-[:HAS_CHUNK]->(c:DocumentChunk {tenant_id: $tenant_id})
+            DETACH DELETE c, d
+            WITH $tenant_id AS tid
+            MATCH (e:Entity {tenant_id: tid})
+            WHERE NOT (e)<-[:MENTIONS]-()
+            DELETE e
+            """,
+            document_id=document_id,
+            tenant_id=user.tenant_id,
+        )
+
+    await db.delete(document)
+    await write_audit(
+        db, user.tenant_id, user.id, "document.deleted", "document",
+        document_id, {"filename": document.filename},
+        request.client.host if request.client else "",
+    )
+    await db.commit()
+    return {"status": "deleted", "id": document_id}
+
+
+@app.post("/api/v1/documents/{document_id}/rename")
+async def rename_document(
+    document_id: str,
+    payload: RenameDocumentInput,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(Document).where(
+            Document.id == document_id,
+            Document.tenant_id == user.tenant_id,
+        )
+    )
+    document = result.scalar_one_or_none()
+    if not document:
+        raise HTTPException(404, "Document not found.")
+
+    new_name = Path(payload.filename.strip()).name or document.filename
+    document.filename = new_name
+
+    async with neo4j_driver.session(database=NEO4J_DATABASE) as session:
+        await session.run(
+            """
+            MATCH (d:Document {id: $document_id, tenant_id: $tenant_id})
+            SET d.filename = $filename
+            """,
+            document_id=document_id,
+            tenant_id=user.tenant_id,
+            filename=new_name,
+        )
+
+    await write_audit(
+        db, user.tenant_id, user.id, "document.renamed", "document",
+        document_id, {"filename": new_name},
+        request.client.host if request.client else "",
+    )
+    await db.commit()
+    return {"id": document.id, "filename": new_name}
+
+
+@app.post("/api/v1/documents/{document_id}/reindex")
+async def reindex_document(
+    document_id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(Document).where(
+            Document.id == document_id,
+            Document.tenant_id == user.tenant_id,
+        )
+    )
+    document = result.scalar_one_or_none()
+    if not document:
+        raise HTTPException(404, "Document not found.")
+
+    chunks = split_text(document.extracted_text or "")
+    await index_document_in_graph(document.id, user.tenant_id, document.filename, chunks)
+    return {"status": "reindexed", "id": document.id, "chunks": len(chunks)}
+    
 
 
 class SearchInput(BaseModel):
