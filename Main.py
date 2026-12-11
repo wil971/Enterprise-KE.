@@ -2091,6 +2091,170 @@ async def ingest_connector_document(
         "filename": filename,
         "chunks_indexed": len(chunks),
             }
+class WebsiteIngestInput(BaseModel):
+    url: str = Field(min_length=8, max_length=1000)
+
+
+class GoogleDriveSyncInput(BaseModel):
+    code: str = Field(min_length=4)
+    redirect_uri: str = Field(min_length=8)
+
+
+@app.post("/api/v1/connectors/website/ingest")
+async def ingest_website_url(
+    payload: WebsiteIngestInput,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    url = payload.url.strip()
+    if not url.startswith(("http://", "https://")) or any(
+        b in url.lower() for b in ("localhost", "127.0.0.1", "169.254.", "10.", "192.168.")
+    ):
+        raise HTTPException(400, "Enter a valid public http:// or https:// URL.")
+
+    try:
+        async with httpx.AsyncClient(timeout=20.0, follow_redirects=True) as client:
+            resp = await client.get(url, headers={"User-Agent": "EnterpriseGraphRAG/1.0"})
+        if resp.status_code != 200:
+            raise HTTPException(400, f"Website returned status {resp.status_code}.")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(400, f"Could not fetch URL: {exc}")
+
+    html = re.sub(r"(?is)<(script|style).*?>.*?</\1>", " ", resp.text)
+    text = re.sub(r"(?s)<[^>]+>", " ", html)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) < 40:
+        raise HTTPException(400, "No readable text found on that webpage.")
+
+    content_hash = hashlib.sha256(text.encode()).hexdigest()
+    doc_id = str(uuid.uuid4())
+    chunks = split_text(text)
+    doc = Document(
+        id=doc_id,
+        tenant_id=user.tenant_id,
+        uploaded_by=user.id,
+        filename=url[:180],
+        content_type="text/html",
+        source="website",
+        extracted_text=text[:150000],
+        text_hash=content_hash,
+    )
+    db.add(doc)
+    await db.commit()
+    await index_document_in_graph(doc_id, user.tenant_id, url[:180], chunks)
+    await write_audit(
+        db, user.tenant_id, user.id, "connector.website_ingested", "document",
+        doc_id, {"url": url, "chunks": len(chunks)},
+        request.client.host if request.client else "",
+    )
+    return {"status": "ingested", "document_id": doc_id, "url": url, "chunks_indexed": len(chunks)}
+
+
+@app.get("/api/v1/connectors/google-drive/auth-url")
+async def google_drive_auth_url(
+    redirect_uri: str,
+    user: User = Depends(get_current_user),
+):
+    if not CLIENT_ID:
+        raise HTTPException(503, "Google CLIENT_ID not configured.")
+    params = urlencode({
+        "client_id": CLIENT_ID,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "https://www.googleapis.com/auth/drive.readonly",
+        "access_type": "offline",
+        "prompt": "consent",
+        "state": "gdrive_connect",
+    })
+    return {"auth_url": f"https://accounts.google.com/o/oauth2/v2/auth?{params}"}
+
+
+@app.post("/api/v1/connectors/google-drive/sync")
+async def google_drive_sync(
+    payload: GoogleDriveSyncInput,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if not CLIENT_ID or not CLIENT_SECRET:
+        raise HTTPException(503, "Google OAuth credentials not configured.")
+
+    async with httpx.AsyncClient(timeout=25.0) as client:
+        tok_resp = await client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "code": payload.code,
+                "client_id": CLIENT_ID,
+                "client_secret": CLIENT_SECRET,
+                "redirect_uri": payload.redirect_uri,
+                "grant_type": "authorization_code",
+            },
+        )
+        if tok_resp.status_code != 200:
+            raise HTTPException(400, f"Google Drive auth failed: {tok_resp.text}")
+        access_token = tok_resp.json().get("access_token")
+        if not access_token:
+            raise HTTPException(400, "Missing Google Drive access token.")
+
+        headers = {"Authorization": f"Bearer {access_token}"}
+        list_resp = await client.get(
+            "https://www.googleapis.com/drive/v3/files",
+            headers=headers,
+            params={
+                "pageSize": 10,
+                "q": "trashed = false and (mimeType='application/vnd.google-apps.document' or mimeType='application/pdf' or mimeType='text/plain' or mimeType='application/vnd.openxmlformats-officedocument.wordprocessingml.document')",
+                "fields": "files(id,name,mimeType)",
+            },
+        )
+        if list_resp.status_code != 200:
+            raise HTTPException(400, f"Drive list failed: {list_resp.text}")
+        files = list_resp.json().get("files", [])
+
+        imported = []
+        for f in files:
+            fid, fname, mtype = f["id"], f["name"], f["mimeType"]
+            try:
+                if mtype == "application/vnd.google-apps.document":
+                    dl = await client.get(f"https://www.googleapis.com/drive/v3/files/{fid}/export?mimeType=text/plain", headers=headers)
+                    text = dl.text if dl.status_code == 200 else ""
+                else:
+                    dl = await client.get(f"https://www.googleapis.com/drive/v3/files/{fid}?alt=media", headers=headers)
+                    if dl.status_code != 200:
+                        continue
+                    ext_name = fname if Path(fname).suffix else f"{fname}.pdf" if "pdf" in mtype else f"{fname}.txt"
+                    text = extract_document_text(ext_name, dl.content)
+                if not text or not text.strip():
+                    continue
+                content_hash = hashlib.sha256(text.encode()).hexdigest()
+                doc_id = str(uuid.uuid4())
+                chunks = split_text(text)
+                doc = Document(
+                    id=doc_id,
+                    tenant_id=user.tenant_id,
+                    uploaded_by=user.id,
+                    filename=fname[:180],
+                    content_type=mtype,
+                    source="google_drive",
+                    extracted_text=text[:150000],
+                    text_hash=content_hash,
+                )
+                db.add(doc)
+                await db.commit()
+                await index_document_in_graph(doc_id, user.tenant_id, fname[:180], chunks)
+                imported.append(fname)
+            except Exception:
+                continue
+
+    await write_audit(
+        db, user.tenant_id, user.id, "connector.google_drive_synced", "connector",
+        "google_drive", {"imported_count": len(imported)},
+        request.client.host if request.client else "",
+    )
+    return {"status": "synced", "imported_count": len(imported), "files": imported}
+    
 
 
 @app.get("/api/v1/dashboard")
