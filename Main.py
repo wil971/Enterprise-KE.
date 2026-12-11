@@ -1447,8 +1447,9 @@ async def get_document(
         "text": document.extracted_text,
         "created_at": document.created_at,
         }
-    class RenameDocumentInput(BaseModel):
-    filename: str = Field(min_length=1, max_length=255)
+    
+ class RenameDocumentInput(BaseModel):
+ filename: str = Field(min_length=1, max_length=255)
 
 
 @app.delete("/api/v1/documents/{document_id}")
