@@ -119,40 +119,35 @@ html, body, [class*="css"] {
 }
 
 /* Drifting Neo4j color aurora layer */
-.stApp::before {
-    content: "";
-    position: fixed;
-    inset: -25%;
-    z-index: 0;
-    pointer-events: none;
-    background:
-        radial-gradient(circle at 20% 25%, rgba(0, 210, 255, 0.16) 0%, transparent 38%),
-        radial-gradient(circle at 80% 20%, rgba(124, 58, 237, 0.18) 0%, transparent 40%),
-        radial-gradient(circle at 55% 80%, rgba(0, 229, 153, 0.11) 0%, transparent 42%);
-    animation: auroraDrift 18s ease-in-out infinite;
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stHeader"] {
+    background-color: #070b14 !important;
+    background-image:
+        radial-gradient(circle at 20% 25%, rgba(0, 210, 255, 0.22) 0%, transparent 40%),
+        radial-gradient(circle at 80% 20%, rgba(124, 58, 237, 0.24) 0%, transparent 42%),
+        radial-gradient(circle at 55% 80%, rgba(0, 229, 153, 0.16) 0%, transparent 45%) !important;
+    background-size: 160% 160% !important;
+    animation: gradientFlow 14s ease infinite !important;
 }
 
-/* Subtle moving node-grid overlay */
+.stApp::before,
 .stApp::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image: radial-gradient(rgba(148, 163, 184, 0.13) 1px, transparent 1px);
-    background-size: 48px 48px;
-    animation: gridDrift 22s linear infinite;
-    opacity: 0.45;
+    content: none !important;
+    display: none !important;
 }
 
-.block-container {
-    position: relative;
-    z-index: 1;
+.block-container,
+[data-testid="stMainBlockContainer"] {
+    position: relative !important;
+    z-index: 2 !important;
+    background: transparent !important;
     max-width: 1420px;
     padding-top: 1.5rem;
     padding-bottom: 3.5rem;
     animation: fadeUp 0.45s var(--ease) both;
 }
+
 
 [data-testid="stToolbarActions"],
 [data-testid="stMainMenu"],
