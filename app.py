@@ -1827,19 +1827,52 @@ def _render_interactive_pyvis(net_builder):
         from pyvis.network import Network
 
         net = Network(
-            height="480px",
+            height="500px",
             width="100%",
-            bgcolor="#ffffff",
-            font_color="#1e293b",
+            bgcolor="#0b1220",
+            font_color="#e2e8f0",
             directed=True,
         )
-        net.barnes_hut(gravity=-3000, central_gravity=0.3, spring_length=140)
+        net.barnes_hut(
+            gravity=-4500,
+            central_gravity=0.25,
+            spring_length=190,
+            spring_strength=0.04,
+            damping=0.15,
+        )
+        net.set_options("""
+        {
+          "nodes": {
+            "borderWidth": 2,
+            "shadow": { "enabled": true, "size": 18, "x": 0, "y": 0, "color": "rgba(0,210,255,0.45)" },
+            "font": { "face": "Inter, sans-serif", "size": 13, "color": "#f1f5f9", "vadjust": 6 }
+          },
+          "edges": {
+            "color": { "color": "rgba(148,163,184,0.4)", "highlight": "#00d2ff" },
+            "smooth": { "type": "dynamic" },
+            "arrows": { "to": { "enabled": true, "scaleFactor": 0.65 } },
+            "font": {
+              "face": "Inter, sans-serif",
+              "size": 10,
+              "color": "#cbd5e1",
+              "background": "rgba(11,18,32,0.92)",
+              "strokeWidth": 0,
+              "align": "horizontal"
+            }
+          },
+          "interaction": { "hover": true, "tooltipDelay": 100, "zoomView": true }
+        }
+        """)
         net_builder(net)
-        html = net.generate_html()
-        components.html(html, height=500, scrolling=False)
+        html = net.generate_html().replace(
+            "</head>",
+            "<style>body{margin:0;background:#0b1220;}#mynetwork{border:none !important;background:#0b1220;}</style></head>",
+        )
+        components.html(html, height=512, scrolling=False)
         return True
     except Exception:
         return False
+        
 
 
 def render_knowledge_graph():
