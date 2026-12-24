@@ -527,17 +527,12 @@ def page_header(title, subtitle=None):
 
 
 def card_start():
-    st.markdown(
-        '<div class="eg-card">',
-        unsafe_allow_html=True,
-    )
+    return None
 
 
 def card_end():
-    st.markdown(
-        '</div>',
-        unsafe_allow_html=True,
-    )
+    return None
+    
 
 
 def section_label(text):
