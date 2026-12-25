@@ -2725,11 +2725,6 @@ def render_profile():
     email = user.get("email") or "Not available"
     role = user.get("role") or "Member"
 
-    initials = "".join(
-        part[0].upper()
-        for part in full_name.split()
-        if part
-    )[:2] or "U"
 
     with st.container(border=True):
 
@@ -2739,7 +2734,7 @@ def render_profile():
             st.markdown(
                 f"""
                 <div class="profile-avatar">
-                    {initials}
+                    ●
                 </div>
                 """,
                 unsafe_allow_html=True,
