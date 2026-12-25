@@ -523,6 +523,13 @@ class LoginInput(BaseModel):
     email: EmailStr
     password: str
 
+class ProfileUpdateInput(BaseModel):
+    full_name: str = Field(
+        min_length=2,
+        max_length=200,
+    )
+    
+
 
 @app.post("/api/v1/auth/register")
 async def register(
