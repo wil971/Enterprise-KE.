@@ -296,6 +296,15 @@ def api_post(endpoint, payload=None, authenticated=True):
         authenticated=authenticated,
     )
 
+def api_patch(endpoint, payload=None, authenticated=True):
+    return api_request(
+        "PATCH",
+        endpoint,
+        payload=payload,
+        authenticated=authenticated,
+    )
+    
+
 
 def api_delete(endpoint, authenticated=True):
     return api_request(
