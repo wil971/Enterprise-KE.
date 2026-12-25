@@ -3077,6 +3077,10 @@ def run_application():
     elif page == "Settings":
 
         render_settings()
+        
+    elif page == "My Profile":
+        
+        render_profile()
 
     elif page == "Billing":
 
