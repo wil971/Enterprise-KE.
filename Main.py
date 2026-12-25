@@ -636,6 +636,37 @@ async def current_user_profile(
         "full_name": user.full_name,
         "role": user.role,
         }
+
+@app.patch("/api/v1/auth/me")
+async def update_current_user_profile(
+    payload: ProfileUpdateInput,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    full_name = payload.full_name.strip()
+
+    if len(full_name) < 2:
+        raise HTTPException(
+            status_code=422,
+            detail="Full name must contain at least 2 characters.",
+        )
+
+    user.full_name = full_name
+
+    await db.commit()
+    await db.refresh(user)
+
+    return {
+        "message": "Profile updated successfully.",
+        "user": {
+            "id": user.id,
+            "tenant_id": user.tenant_id,
+            "email": user.email,
+            "full_name": user.full_name,
+            "role": user.role,
+        },
+    }
+    
     # ============================================================
 # GOOGLE OAUTH — STATE SECURITY
 # ============================================================
