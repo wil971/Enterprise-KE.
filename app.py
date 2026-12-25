@@ -813,9 +813,10 @@ PRODUCT_NAVIGATION = {
         ("Teams", "♧"),
     ],
     "MANAGEMENT": [
-        ("Sources", "⇄"),
-        ("Activity", "◷"),
-        ("Settings", "⚙"),
+    ("My Profile", "◉"),
+    ("Activity", "◷"),
+    ("Settings", "⚙"),
+    ("Billing", "$"),
     ],
 }
 
