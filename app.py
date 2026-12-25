@@ -2676,6 +2676,222 @@ def render_settings():
 # PART 19/20 — SUBSCRIPTION & USAGE
 # ============================================================
 
+# ============================================================
+# PERSONAL PROFILE — ACCOUNT MANAGEMENT
+# ============================================================
+
+def render_profile():
+
+    user = current_user()
+
+    page_header(
+        "My Profile",
+        "Manage your personal account information."
+    )
+
+    st.markdown(
+        """
+        <style>
+        .profile-card {
+            border: 1px solid #e6eaf0;
+            border-radius: 14px;
+            padding: 22px;
+            background: white;
+            margin-bottom: 18px;
+        }
+        .profile-avatar {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: #eaf0ff;
+            color: #2457d6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 25px;
+            font-weight: 700;
+        }
+        .profile-muted {
+            color: #718096;
+            font-size: 13px;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    full_name = user.get("full_name") or "User"
+    email = user.get("email") or "Not available"
+    role = user.get("role") or "Member"
+
+    initials = "".join(
+        part[0].upper()
+        for part in full_name.split()
+        if part
+    )[:2] or "U"
+
+    with st.container(border=True):
+
+        col1, col2 = st.columns([1, 5])
+
+        with col1:
+            st.markdown(
+                f"""
+                <div class="profile-avatar">
+                    {initials}
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        with col2:
+            st.subheader(full_name)
+            st.caption(email)
+            st.caption(f"Account role: {role}")
+
+    st.divider()
+
+    st.subheader("Personal information")
+
+    st.caption(
+        "Update your personal information associated "
+        "with your Enterprise GraphRAG account."
+    )
+
+    with st.form("personal_profile_form"):
+
+        updated_name = st.text_input(
+            "Full name",
+            value=full_name if full_name != "User" else "",
+            max_chars=200,
+            help="Enter the name you want displayed in your account."
+        )
+
+        st.text_input(
+            "Email address",
+            value=email,
+            disabled=True,
+            help="Your email is managed by the authentication system."
+        )
+
+        st.text_input(
+            "Account role",
+            value=role,
+            disabled=True,
+        )
+
+        submitted = st.form_submit_button(
+            "Save changes",
+            type="primary",
+            use_container_width=True,
+        )
+
+        if submitted:
+
+            clean_name = updated_name.strip()
+
+            if len(clean_name) < 2:
+
+                st.error(
+                    "Please enter a valid full name."
+                )
+
+            elif clean_name == full_name:
+
+                st.info(
+                    "There are no changes to save."
+                )
+
+            else:
+
+                with st.spinner("Updating your profile..."):
+
+                    status, result = api_patch(
+                        "/api/v1/auth/me",
+                        payload={
+                            "full_name": clean_name
+                        },
+                    )
+
+                if status == 200:
+
+                    updated_user = result.get("user", {})
+
+                    if updated_user:
+
+                        refreshed_user = {
+                            **user,
+                            **updated_user,
+                        }
+
+                        st.session_state.user = refreshed_user
+
+                        st.success(
+                            "Your profile has been updated successfully."
+                        )
+
+                        st.rerun()
+
+                    else:
+
+                        st.error(
+                            "The server response was incomplete. "
+                            "Please refresh your account and verify "
+                            "the saved information."
+                        )
+
+                elif status == 401:
+
+                    st.error(
+                        "Your session has expired. Please sign in again."
+                    )
+
+                elif status == 403:
+
+                    st.error(
+                        "You are not authorized to update this profile."
+                    )
+
+                else:
+
+                    detail = (
+                        result.get("detail")
+                        or result.get("message")
+                        or "Unable to update your profile."
+                    )
+
+                    st.error(
+                        f"Profile update failed: {detail}"
+                    )
+
+    st.divider()
+
+    st.subheader("Account information")
+
+    info_col1, info_col2 = st.columns(2)
+
+    with info_col1:
+
+        st.text_input(
+            "User ID",
+            value=str(user.get("id", "")),
+            disabled=True,
+        )
+
+    with info_col2:
+
+        st.text_input(
+            "Organization ID",
+            value=str(user.get("tenant_id", "")),
+            disabled=True,
+        )
+
+    st.caption(
+        "Account identifiers are managed by the platform "
+        "and cannot be edited from this page."
+    )
+    
+
 def render_billing():
 
     page_header(
